@@ -1,28 +1,12 @@
-// prototype - tout dans Program.cs pour l'instant
-// TODO: séparer le parser, lire config depuis fichier
+using Brezel.Scheduling;
 
 var jobs = new[]
 {
-    new { Name = "backup",  Cron = "0 2 * * *", Command = "echo backup done" },
-    new { Name = "ping",    Cron = "* * * * *",  Command = "echo ping" },
+    new { Name = "backup",  Expr = "0 2 * * *", Command = "echo backup done" },
+    new { Name = "ping",    Expr = "* * * * *",  Command = "echo ping" },
 };
 
-static bool MatchField(string f, int v)
-{
-    if (f == "*") return true;
-    return int.TryParse(f, out var n) && n == v;
-}
-
-static bool IsDue(string cron, DateTime now)
-{
-    var p = cron.Split(' ');
-    return p.Length == 5
-        && MatchField(p[0], now.Minute)
-        && MatchField(p[1], now.Hour)
-        && MatchField(p[2], now.Day)
-        && MatchField(p[3], now.Month)
-        && MatchField(p[4], (int)now.DayOfWeek);
-}
+var schedules = jobs.Select(j => (j.Name, Cron: CronExpression.Parse(j.Expr), j.Command)).ToArray();
 
 Console.WriteLine("brezel prototype");
 using var cts = new CancellationTokenSource();
@@ -32,8 +16,8 @@ while (!cts.Token.IsCancellationRequested)
 {
     var now = DateTime.Now;
     now = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
-    foreach (var job in jobs)
-        if (IsDue(job.Cron, now))
-            Console.WriteLine($"[{now:HH:mm}] run: {job.Name}");
+    foreach (var (name, cron, cmd) in schedules)
+        if (cron.IsMatch(now))
+            Console.WriteLine($"[{now:HH:mm}] run: {name}");
     Thread.Sleep(60_000);
 }
