@@ -1,30 +1,97 @@
 namespace Brezel.Scheduling;
 
-// parser de base - seulement * et entiers pour l'instant
 public class CronExpression
 {
-    private readonly string[] _fields;
+    private readonly CronField[] _fields; // min, hour, dom, month, dow
 
-    private CronExpression(string[] fields) => _fields = fields;
+    private CronExpression(CronField[] fields) => _fields = fields;
 
     public static CronExpression Parse(string expr)
     {
         var parts = expr.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 5)
             throw new FormatException($"expected 5 fields, got {parts.Length}: '{expr}'");
-        return new CronExpression(parts);
-    }
-
-    private static bool MatchField(string f, int v)
-    {
-        if (f == "*") return true;
-        return int.TryParse(f, out var n) && n == v;
+        return new CronExpression(new[]
+        {
+            CronField.Parse(parts[0], 0, 59),
+            CronField.Parse(parts[1], 0, 23),
+            CronField.Parse(parts[2], 1, 31),
+            CronField.Parse(parts[3], 1, 12),
+            CronField.Parse(parts[4], 0, 7),
+        });
     }
 
     public bool IsMatch(DateTime dt) =>
-        MatchField(_fields[0], dt.Minute)
-        && MatchField(_fields[1], dt.Hour)
-        && MatchField(_fields[2], dt.Day)
-        && MatchField(_fields[3], dt.Month)
-        && MatchField(_fields[4], (int)dt.DayOfWeek);
+        _fields[0].Contains(dt.Minute)
+        && _fields[1].Contains(dt.Hour)
+        && _fields[2].Contains(dt.Day)
+        && _fields[3].Contains(dt.Month)
+        && (_fields[4].Contains((int)dt.DayOfWeek)
+            || (dt.DayOfWeek == DayOfWeek.Sunday && _fields[4].Contains(7)));
+}
+
+// field parser: *, n, n-m, */step, n-m/step, liste
+internal class CronField
+{
+    private readonly bool[] _bits;
+    private readonly int _min;
+
+    private CronField(bool[] bits, int min)
+    {
+        _bits = bits;
+        _min = min;
+    }
+
+    public bool Contains(int v)
+    {
+        int idx = v - _min;
+        return idx >= 0 && idx < _bits.Length && _bits[idx];
+    }
+
+    public static CronField Parse(string s, int min, int max)
+    {
+        var bits = new bool[max - min + 1];
+
+        foreach (var part in s.Split(','))
+        {
+            string range = part;
+            int step = 1;
+
+            int slashIdx = part.IndexOf('/');
+            if (slashIdx >= 0)
+            {
+                range = part[..slashIdx];
+                step = int.Parse(part[(slashIdx + 1)..]);
+            }
+
+            int from, to;
+            if (range == "*")
+            {
+                from = min; to = max;
+            }
+            else if (range.Contains('-'))
+            {
+                var dash = range.IndexOf('-');
+                from = ParseValue(range[..dash], min, max);
+                to   = ParseValue(range[(dash + 1)..], min, max);
+            }
+            else
+            {
+                from = to = ParseValue(range, min, max);
+            }
+
+            for (int v = from; v <= to; v += step)
+                bits[v - min] = true;
+        }
+
+        return new CronField(bits, min);
+    }
+
+    private static int ParseValue(string s, int min, int max)
+    {
+        int n = int.Parse(s);
+        if (n < min || n > max)
+            throw new FormatException($"value {n} out of range [{min},{max}]");
+        return n;
+    }
 }
