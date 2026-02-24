@@ -59,9 +59,22 @@ public class CronExpression
     {
         bool domOk = _fields[2].Contains(dt.Day);
         bool dowOk = MatchDow(dt);
-        // Vixie: quand les deux sont restrictifs, c'est OR
         if (_domRestricted && _dowRestricted) return domOk || dowOk;
         return domOk && dowOk;
+    }
+
+    // GetNext naive: minute by minute, lent mais correct
+    // TODO: skip hours/days quand c'est possible
+    public DateTime GetNext(DateTime from)
+    {
+        var t = from.AddSeconds(-from.Second).AddMilliseconds(-from.Millisecond).AddMinutes(1);
+        var limit = t.AddYears(4);
+        while (t < limit)
+        {
+            if (IsMatch(t)) return t;
+            t = t.AddMinutes(1);
+        }
+        throw new InvalidOperationException($"no next run found for '{this}' within 4 years");
     }
 }
 
