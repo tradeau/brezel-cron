@@ -63,18 +63,46 @@ public class CronExpression
         return domOk && dowOk;
     }
 
-    // GetNext naive: minute by minute, lent mais correct
-    // TODO: skip hours/days quand c'est possible
     public DateTime GetNext(DateTime from)
     {
         var t = from.AddSeconds(-from.Second).AddMilliseconds(-from.Millisecond).AddMinutes(1);
         var limit = t.AddYears(4);
+
         while (t < limit)
         {
-            if (IsMatch(t)) return t;
-            t = t.AddMinutes(1);
+            // skip to the next valid month if needed
+            if (!_fields[3].Contains(t.Month))
+            {
+                t = new DateTime(t.Month == 12 ? t.Year + 1 : t.Year,
+                                 t.Month == 12 ? 1 : t.Month + 1, 1, 0, 0, 0);
+                continue;
+            }
+
+            // skip days where neither dom nor dow match
+            if (!MatchDom(t))
+            {
+                t = new DateTime(t.Year, t.Month, t.Day, 0, 0, 0).AddDays(1);
+                continue;
+            }
+
+            // skip hours
+            if (!_fields[1].Contains(t.Hour))
+            {
+                t = new DateTime(t.Year, t.Month, t.Day, t.Hour, 0, 0).AddHours(1);
+                continue;
+            }
+
+            // scan minutes in this hour
+            if (!_fields[0].Contains(t.Minute))
+            {
+                t = t.AddMinutes(1);
+                continue;
+            }
+
+            return t;
         }
-        throw new InvalidOperationException($"no next run found for '{this}' within 4 years");
+
+        throw new InvalidOperationException("no next occurrence within 4 years");
     }
 }
 
