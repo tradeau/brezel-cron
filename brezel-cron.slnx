@@ -1,2 +1,4 @@
 <Solution>
+  <Project Path="src/Brezel/Brezel.csproj" />
+  <Project Path="tests/Brezel.Tests/Brezel.Tests.csproj" />
 </Solution>
