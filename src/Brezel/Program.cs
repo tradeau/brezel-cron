@@ -24,13 +24,15 @@ while (!cts.Token.IsCancellationRequested)
 
     foreach (var (job, sched) in schedules)
     {
-        // check if now is a due time by comparing GetNext of one minute ago
         var prev = now.AddMinutes(-1);
         if (sched.GetNext(prev) == now)
-            JobRunner.RunJob(job);
+        {
+            var result = JobRunner.RunJob(job);
+            if (!result.Success)
+                Console.Error.WriteLine($"  job {job.Name} failed with exit {result.ExitCode}");
+        }
     }
 
-    // sleep until next full minute
     var next = now.AddMinutes(1);
     var delay = next - DateTime.Now;
     if (delay > TimeSpan.Zero)
