@@ -20,12 +20,12 @@ Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 while (!cts.Token.IsCancellationRequested)
 {
     var now = DateTime.Now;
-    now = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
+    var nowTrunc = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
 
     foreach (var (job, sched) in schedules)
     {
-        var prev = now.AddMinutes(-1);
-        if (sched.GetNext(prev) == now)
+        var prev = nowTrunc.AddMinutes(-1);
+        if (sched.GetNext(prev) == nowTrunc)
         {
             var result = JobRunner.RunJob(job);
             if (!result.Success)
@@ -33,8 +33,15 @@ while (!cts.Token.IsCancellationRequested)
         }
     }
 
-    var next = now.AddMinutes(1);
-    var delay = next - DateTime.Now;
+    // sleep until the next job is due instead of polling every second
+    var nextRun = schedules
+        .Select(s => s.Sched.GetNext(nowTrunc))
+        .Min();
+
+    var delay = nextRun - DateTime.Now;
     if (delay > TimeSpan.Zero)
-        Thread.Sleep(delay);
+    {
+        try { await Task.Delay(delay, cts.Token); }
+        catch (OperationCanceledException) { break; }
+    }
 }
