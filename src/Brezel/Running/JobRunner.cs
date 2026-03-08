@@ -5,7 +5,7 @@ namespace Brezel.Running;
 
 public class JobRunner
 {
-    public static RunResult RunJob(JobDefinition job)
+    public static async Task<RunResult> RunJobAsync(JobDefinition job, CancellationToken ct = default)
     {
         Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] start: {job.Name}");
 
@@ -24,7 +24,16 @@ public class JobRunner
         proc.ErrorDataReceived  += (_, e) => { if (e.Data != null) sb.AppendLine(e.Data); };
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
-        proc.WaitForExit();
+
+        try
+        {
+            await proc.WaitForExitAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            proc.Kill(entireProcessTree: true);
+            throw;
+        }
 
         int code = proc.ExitCode;
         Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] done:  {job.Name} (exit {code})");
