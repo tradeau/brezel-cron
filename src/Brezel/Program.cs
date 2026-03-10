@@ -10,7 +10,7 @@ var jobs = new[]
     new JobDefinition("ping",    "* * * * *",    "echo ping"),
 };
 
-var (cmd, _rest) = CliArgs.Parse(args);
+var (cmd, _) = CliArgs.Parse(args);
 
 switch (cmd)
 {
