@@ -31,8 +31,15 @@ switch (cmd)
 
 static void ListJobs(JobDefinition[] jobs)
 {
+    var now = DateTime.Now;
+    Console.WriteLine($"{"NAME",-20} {"SCHEDULE",-20} NEXT RUN");
+    Console.WriteLine(new string('-', 60));
     foreach (var job in jobs)
-        Console.WriteLine($"  {job.Name,-20} {job.Schedule}");
+    {
+        var sched = Schedule.Parse(job.Schedule);
+        var next  = sched.GetNext(now);
+        Console.WriteLine($"{job.Name,-20} {job.Schedule,-20} {next:yyyy-MM-dd HH:mm}");
+    }
 }
 
 static async Task RunLoop(JobDefinition[] jobs, CancellationToken cancelToken)
