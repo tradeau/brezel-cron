@@ -22,9 +22,14 @@ switch (cmd)
         ListJobs(jobs);
         break;
 
+    case "--help":
+    case "help":
+        CliArgs.PrintUsage();
+        break;
+
     default:
         Console.Error.WriteLine($"unknown command: {cmd}");
-        Console.Error.WriteLine("usage: brezel [run|list]");
+        CliArgs.PrintUsage();
         Environment.Exit(1);
         break;
 }
