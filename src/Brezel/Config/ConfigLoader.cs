@@ -9,14 +9,17 @@ public static class ConfigLoader
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ".config", "brezel", "brezel.toml");
 
-    // TODO: finir le parsing des jobs
     public static BrezelConfig Load(string path)
     {
         var toml = File.ReadAllText(path);
         var table = Toml.ToModel(toml);
+        return MapConfig(table);
+    }
 
+    private static BrezelConfig MapConfig(TomlTable table)
+    {
         var settings = new Settings(null, null);
-        if (table.TryGetValue("settings", out var rawSettings) && rawSettings is TomlTable st)
+        if (table.TryGetValue("settings", out var rawSt) && rawSt is TomlTable st)
         {
             settings = new Settings(
                 st.TryGetValue("timezone", out var tz) ? tz as string : null,
@@ -24,7 +27,25 @@ public static class ConfigLoader
             );
         }
 
-        // TODO: parser [[jobs]]
-        return new BrezelConfig(settings, Array.Empty<JobDefinition>());
+        var jobs = new List<JobDefinition>();
+        if (table.TryGetValue("jobs", out var rawJobs) && rawJobs is TomlArray arr)
+        {
+            foreach (var item in arr)
+            {
+                if (item is not TomlTable jt) continue;
+                string name = jt.TryGetValue("name", out var n) ? n as string ?? "" : "";
+                string sched = jt.TryGetValue("schedule", out var s) ? s as string ?? "" : "";
+                string cmd = jt.TryGetValue("command", out var c) ? c as string ?? "" : "";
+                if (string.IsNullOrEmpty(name))
+                    throw new FormatException("job entry missing 'name'");
+                if (string.IsNullOrEmpty(sched))
+                    throw new FormatException($"job '{name}': missing 'schedule'");
+                if (string.IsNullOrEmpty(cmd))
+                    throw new FormatException($"job '{name}': missing 'command'");
+                jobs.Add(new JobDefinition(name, sched, cmd));
+            }
+        }
+
+        return new BrezelConfig(settings, jobs.ToArray());
     }
 }
