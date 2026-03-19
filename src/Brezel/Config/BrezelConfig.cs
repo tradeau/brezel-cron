@@ -1,17 +1,7 @@
 namespace Brezel.Config;
 
-// TODO: compléter
-public record BrezelConfig(
-    Settings Settings,
-    JobDefinition[] Jobs
-);
+public record BrezelConfig(Settings Settings, JobDefinition[] Jobs);
 
-public record Settings(
-    string? Timezone  // e.g. "Europe/Berlin"
-);
+public record Settings(string? Timezone, string? LogDir);
 
-public record JobDefinition(
-    string Name,
-    string Schedule,
-    string Command
-);
+public record JobDefinition(string Name, string Schedule, string Command);

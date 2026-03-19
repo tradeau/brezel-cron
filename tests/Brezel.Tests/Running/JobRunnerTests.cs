@@ -1,3 +1,4 @@
+using Brezel.Config;
 using Brezel.Running;
 using Xunit;
 

@@ -1,4 +1,5 @@
 using Brezel.Cli;
+using Brezel.Config;
 using Brezel.Running;
 using Brezel.Scheduling;
 
