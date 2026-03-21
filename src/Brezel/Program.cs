@@ -3,53 +3,73 @@ using Brezel.Config;
 using Brezel.Running;
 using Brezel.Scheduling;
 
-// hardcoded pour tester - TODO: lire depuis config
-var jobs = new[]
-{
-    new JobDefinition("backup",  "0 2 * * *",    "echo backup done"),
-    new JobDefinition("cleanup", "*/10 * * * *", "echo cleanup"),
-    new JobDefinition("ping",    "* * * * *",    "echo ping"),
-};
+var (cmd, rest) = CliArgs.Parse(args);
 
-var (cmd, _) = CliArgs.Parse(args);
+// --config path
+string configPath = ConfigLoader.DefaultPath;
+var restList = rest.ToList();
+int cfgIdx = restList.IndexOf("--config");
+if (cfgIdx >= 0 && cfgIdx + 1 < restList.Count)
+{
+    configPath = restList[cfgIdx + 1];
+    restList.RemoveRange(cfgIdx, 2);
+}
 
 switch (cmd)
 {
     case "run":
-        await RunLoop(jobs, CancellationToken.None);
+        await RunLoop(configPath, CancellationToken.None);
         break;
 
     case "list":
-        ListJobs(jobs);
+        await ListJobs(configPath);
+        break;
+
+    case "--help":
+    case "help":
+        CliArgs.PrintUsage();
         break;
 
     default:
         Console.Error.WriteLine($"unknown command: {cmd}");
-        Console.Error.WriteLine("usage: brezel [run|list]");
+        CliArgs.PrintUsage();
         Environment.Exit(1);
         break;
 }
 
-static void ListJobs(JobDefinition[] jobs)
+static BrezelConfig LoadConfig(string path)
 {
+    if (!File.Exists(path))
+    {
+        Console.Error.WriteLine($"config not found: {path}");
+        Environment.Exit(1);
+    }
+    return ConfigLoader.Load(path);
+}
+
+static Task ListJobs(string configPath)
+{
+    var cfg = LoadConfig(configPath);
     var now = DateTime.Now;
     Console.WriteLine($"{"NAME",-20} {"SCHEDULE",-20} NEXT RUN");
     Console.WriteLine(new string('-', 60));
-    foreach (var job in jobs)
+    foreach (var job in cfg.Jobs)
     {
         var sched = Schedule.Parse(job.Schedule);
         var next  = sched.GetNext(now);
         Console.WriteLine($"{job.Name,-20} {job.Schedule,-20} {next:yyyy-MM-dd HH:mm}");
     }
+    return Task.CompletedTask;
 }
 
-static async Task RunLoop(JobDefinition[] jobs, CancellationToken cancelToken)
+static async Task RunLoop(string configPath, CancellationToken cancelToken)
 {
-    var schedules = jobs
+    var cfg = LoadConfig(configPath);
+    var schedules = cfg.Jobs
         .Select(j => (Job: j, Sched: Schedule.Parse(j.Schedule)))
         .ToArray();
 
-    Console.WriteLine($"brezel - {jobs.Length} jobs loaded");
+    Console.WriteLine($"brezel - {cfg.Jobs.Length} jobs loaded from {configPath}");
     using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
     Console.CancelKeyPress += (_, e) =>
     {
