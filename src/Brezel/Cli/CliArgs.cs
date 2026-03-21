@@ -7,4 +7,13 @@ public static class CliArgs
         if (args.Length == 0) return ("run", Array.Empty<string>());
         return (args[0], args[1..]);
     }
+
+    public static void PrintUsage()
+    {
+        Console.Error.WriteLine("usage: brezel <command> [--config path] [options]");
+        Console.Error.WriteLine();
+        Console.Error.WriteLine("commands:");
+        Console.Error.WriteLine("  run    start the scheduler");
+        Console.Error.WriteLine("  list   show jobs and next run times");
+    }
 }
