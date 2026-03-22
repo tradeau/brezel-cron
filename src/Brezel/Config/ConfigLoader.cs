@@ -28,14 +28,13 @@ public static class ConfigLoader
         }
 
         var jobs = new List<JobDefinition>();
-        if (table.TryGetValue("jobs", out var rawJobs) && rawJobs is TomlArray arr)
+        if (table.TryGetValue("jobs", out var rawJobs) && rawJobs is TomlTableArray jobArr)
         {
-            foreach (var item in arr)
+            foreach (var jt in jobArr)
             {
-                if (item is not TomlTable jt) continue;
-                string name = jt.TryGetValue("name", out var n) ? n as string ?? "" : "";
+                string name  = jt.TryGetValue("name",     out var n) ? n as string ?? "" : "";
                 string sched = jt.TryGetValue("schedule", out var s) ? s as string ?? "" : "";
-                string cmd = jt.TryGetValue("command", out var c) ? c as string ?? "" : "";
+                string cmd   = jt.TryGetValue("command",  out var c) ? c as string ?? "" : "";
                 if (string.IsNullOrEmpty(name))
                     throw new FormatException("job entry missing 'name'");
                 if (string.IsNullOrEmpty(sched))
