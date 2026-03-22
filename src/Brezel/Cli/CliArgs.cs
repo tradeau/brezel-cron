@@ -10,7 +10,7 @@ public static class CliArgs
 
     public static void PrintUsage()
     {
-        Console.Error.WriteLine("usage: brezel <command> [options]");
+        Console.Error.WriteLine("usage: brezel <command> [--config path] [options]");
         Console.Error.WriteLine();
         Console.Error.WriteLine("commands:");
         Console.Error.WriteLine("  run    start the scheduler");

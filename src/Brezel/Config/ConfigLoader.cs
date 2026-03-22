@@ -1,0 +1,50 @@
+using Tomlyn;
+using Tomlyn.Model;
+
+namespace Brezel.Config;
+
+public static class ConfigLoader
+{
+    public static readonly string DefaultPath =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".config", "brezel", "brezel.toml");
+
+    public static BrezelConfig Load(string path)
+    {
+        var toml = File.ReadAllText(path);
+        var table = Toml.ToModel(toml);
+        return MapConfig(table);
+    }
+
+    private static BrezelConfig MapConfig(TomlTable table)
+    {
+        var settings = new Settings(null, null);
+        if (table.TryGetValue("settings", out var rawSt) && rawSt is TomlTable st)
+        {
+            settings = new Settings(
+                st.TryGetValue("timezone", out var tz) ? tz as string : null,
+                st.TryGetValue("log_dir",  out var ld) ? ld as string : null
+            );
+        }
+
+        var jobs = new List<JobDefinition>();
+        if (table.TryGetValue("jobs", out var rawJobs) && rawJobs is TomlTableArray jobArr)
+        {
+            foreach (var jt in jobArr)
+            {
+                string name  = jt.TryGetValue("name",     out var n) ? n as string ?? "" : "";
+                string sched = jt.TryGetValue("schedule", out var s) ? s as string ?? "" : "";
+                string cmd   = jt.TryGetValue("command",  out var c) ? c as string ?? "" : "";
+                if (string.IsNullOrEmpty(name))
+                    throw new FormatException("job entry missing 'name'");
+                if (string.IsNullOrEmpty(sched))
+                    throw new FormatException($"job '{name}': missing 'schedule'");
+                if (string.IsNullOrEmpty(cmd))
+                    throw new FormatException($"job '{name}': missing 'command'");
+                jobs.Add(new JobDefinition(name, sched, cmd));
+            }
+        }
+
+        return new BrezelConfig(settings, jobs.ToArray());
+    }
+}
