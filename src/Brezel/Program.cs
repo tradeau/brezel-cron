@@ -30,11 +30,6 @@ switch (cmd)
         CliArgs.PrintUsage();
         break;
 
-    case "--help":
-    case "help":
-        CliArgs.PrintUsage();
-        break;
-
     default:
         Console.Error.WriteLine($"unknown command: {cmd}");
         CliArgs.PrintUsage();
