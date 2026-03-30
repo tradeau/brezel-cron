@@ -87,11 +87,14 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
         var nowTrunc = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
 
         var tasks = new List<Task>();
-        foreach (var (job, sched) in schedules)
+        if (!scheduler.IsInvalidTime(nowTrunc))
         {
-            var prev = nowTrunc.AddMinutes(-1);
-            if (sched.GetNext(prev) == nowTrunc)
-                tasks.Add(JobRunner.RunJobAsync(job, cts.Token));
+            foreach (var (job, sched) in schedules)
+            {
+                var prev = nowTrunc.AddMinutes(-1);
+                if (sched.GetNext(prev) == nowTrunc)
+                    tasks.Add(JobRunner.RunJobAsync(job, cts.Token));
+            }
         }
 
         if (tasks.Count > 0)

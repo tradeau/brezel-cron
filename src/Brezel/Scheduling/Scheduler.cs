@@ -18,6 +18,11 @@ public sealed class Scheduler
         return TimeZoneInfo.ConvertTime(utc, _tz).DateTime;
     }
 
+    // putain de DST : 02:30 does not exist on 2026-03-29, the clock jumps from 02:00 to 03:00 and the
+    // job never matched. true for such a time, the job is skipped (like cron) and runs the next day.
+    public bool IsInvalidTime(DateTime dt)
+        => _tz.IsInvalidTime(dt);
+
     public static TimeZoneInfo ResolveTimeZone(string? id)
     {
         if (string.IsNullOrEmpty(id)) return TimeZoneInfo.Local;
