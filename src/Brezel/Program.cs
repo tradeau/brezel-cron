@@ -50,7 +50,8 @@ static BrezelConfig LoadConfig(string path)
 static Task ListJobs(string configPath)
 {
     var cfg = LoadConfig(configPath);
-    var now = DateTime.Now;
+    var tz = Scheduler.ResolveTimeZone(cfg.Settings.Timezone);
+    var now = new Scheduler(tz: tz).LocalNow();
     Console.WriteLine($"{"NAME",-20} {"SCHEDULE",-20} NEXT RUN");
     Console.WriteLine(new string('-', 60));
     foreach (var job in cfg.Jobs)
@@ -65,6 +66,8 @@ static Task ListJobs(string configPath)
 static async Task RunLoop(string configPath, CancellationToken cancelToken)
 {
     var cfg = LoadConfig(configPath);
+    var tz = Scheduler.ResolveTimeZone(cfg.Settings.Timezone);
+    var scheduler = new Scheduler(tz: tz);
     var schedules = cfg.Jobs
         .Select(j => (Job: j, Sched: Schedule.Parse(j.Schedule)))
         .ToArray();
@@ -80,15 +83,18 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
 
     while (!cts.Token.IsCancellationRequested)
     {
-        var now = DateTime.Now;
+        var now = scheduler.LocalNow();
         var nowTrunc = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
 
         var tasks = new List<Task>();
-        foreach (var (job, sched) in schedules)
+        if (!scheduler.IsInvalidTime(nowTrunc))
         {
-            var prev = nowTrunc.AddMinutes(-1);
-            if (sched.GetNext(prev) == nowTrunc)
-                tasks.Add(JobRunner.RunJobAsync(job, cts.Token));
+            foreach (var (job, sched) in schedules)
+            {
+                var prev = nowTrunc.AddMinutes(-1);
+                if (sched.GetNext(prev) == nowTrunc)
+                    tasks.Add(JobRunner.RunJobAsync(job, cts.Token));
+            }
         }
 
         if (tasks.Count > 0)
