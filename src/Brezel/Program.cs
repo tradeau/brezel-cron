@@ -2,6 +2,7 @@ using Brezel.Cli;
 using Brezel.Config;
 using Brezel.Running;
 using Brezel.Scheduling;
+using System.Collections.Concurrent;
 
 var (cmd, rest) = CliArgs.Parse(args);
 
@@ -68,6 +69,7 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
     var cfg = LoadConfig(configPath);
     var tz = Scheduler.ResolveTimeZone(cfg.Settings.Timezone);
     var scheduler = new Scheduler(tz: tz);
+    var guard = new OverlapGuard();
     var schedules = cfg.Jobs
         .Select(j => (Job: j, Sched: Schedule.Parse(j.Schedule)))
         .ToArray();
@@ -78,6 +80,7 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
     {
         e.Cancel = true;
         cts.Cancel();
+        // Feierabend
         Console.WriteLine("stopping...");
     };
 
@@ -92,8 +95,14 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
             foreach (var (job, sched) in schedules)
             {
                 var prev = nowTrunc.AddMinutes(-1);
-                if (sched.GetNext(prev) == nowTrunc)
-                    tasks.Add(JobRunner.RunJobAsync(job, cts.Token));
+                if (sched.GetNext(prev) != nowTrunc) continue;
+                if (!guard.TryEnter(job.Name))
+                {
+                    Console.WriteLine($"[{nowTrunc:HH:mm}] skip {job.Name}: still running");
+                    continue;
+                }
+                tasks.Add(JobRunner.RunJobAsync(job, cts.Token)
+                    .ContinueWith(_ => guard.Exit(job.Name)));
             }
         }
 
