@@ -1,3 +1,4 @@
+using Brezel;
 using Brezel.Cli;
 using Brezel.Config;
 using Brezel.Running;
@@ -24,6 +25,11 @@ switch (cmd)
 
     case "list":
         await ListJobs(configPath);
+        break;
+
+    case "version":
+    case "--version":
+        Console.WriteLine($"brezel {BrezelInfo.Version}");
         break;
 
     case "--help":
