@@ -13,7 +13,9 @@ public static class CliArgs
         Console.Error.WriteLine("usage: brezel <command> [--config path] [options]");
         Console.Error.WriteLine();
         Console.Error.WriteLine("commands:");
-        Console.Error.WriteLine("  run    start the scheduler");
-        Console.Error.WriteLine("  list   show jobs and next run times");
+        Console.Error.WriteLine("  run      start the scheduler");
+        Console.Error.WriteLine("  list     show jobs and next run times");
+        Console.Error.WriteLine("  check    validate config file");
+        Console.Error.WriteLine("  version  show version");
     }
 }

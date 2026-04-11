@@ -1,3 +1,4 @@
+using Brezel;
 using Brezel.Cli;
 using Brezel.Config;
 using Brezel.Running;
@@ -26,6 +27,15 @@ switch (cmd)
         await ListJobs(configPath);
         break;
 
+    case "version":
+    case "--version":
+        Console.WriteLine($"brezel {BrezelInfo.Version}");
+        break;
+
+    case "check":
+        CheckConfig(configPath);
+        break;
+
     case "--help":
     case "help":
         CliArgs.PrintUsage();
@@ -36,6 +46,25 @@ switch (cmd)
         CliArgs.PrintUsage();
         Environment.Exit(1);
         break;
+}
+
+static void CheckConfig(string path)
+{
+    try
+    {
+        var cfg = ConfigLoader.Load(path);
+        Console.WriteLine($"ok: {cfg.Jobs.Length} job(s) in {path}");
+        foreach (var job in cfg.Jobs)
+        {
+            Schedule.Parse(job.Schedule); // throws if invalid
+            Console.WriteLine($"  {job.Name}: schedule ok");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"config error: {ex.Message}");
+        Environment.Exit(1);
+    }
 }
 
 static BrezelConfig LoadConfig(string path)
