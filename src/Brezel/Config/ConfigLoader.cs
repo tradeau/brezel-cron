@@ -1,3 +1,4 @@
+using Brezel.Scheduling;
 using Tomlyn;
 using Tomlyn.Model;
 
@@ -41,7 +42,10 @@ public static class ConfigLoader
                     throw new FormatException($"job '{name}': missing 'schedule'");
                 if (string.IsNullOrEmpty(cmd))
                     throw new FormatException($"job '{name}': missing 'command'");
-                jobs.Add(new JobDefinition(name, sched, cmd));
+                TimeSpan? timeout = null;
+                if (jt.TryGetValue("timeout", out var rawTo) && rawTo is string toStr)
+                    timeout = Duration.Parse(toStr);
+                jobs.Add(new JobDefinition(name, sched, cmd, timeout));
             }
         }
 
