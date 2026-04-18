@@ -26,13 +26,26 @@ public class JobRunner
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
 
+        using var timeoutCts = job.Timeout.HasValue
+            ? CancellationTokenSource.CreateLinkedTokenSource(ct)
+            : null;
+        if (timeoutCts != null && job.Timeout.HasValue)
+            timeoutCts.CancelAfter(job.Timeout.Value);
+
+        var effectiveCt = timeoutCts?.Token ?? ct;
+
         try
         {
-            await proc.WaitForExitAsync(ct);
+            await proc.WaitForExitAsync(effectiveCt);
         }
         catch (OperationCanceledException)
         {
             proc.Kill(entireProcessTree: true);
+            if (!ct.IsCancellationRequested)
+            {
+                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] timeout: {job.Name}");
+                return new RunResult(job.Name, -1, sb.ToString());
+            }
             throw;
         }
 

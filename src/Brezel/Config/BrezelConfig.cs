@@ -4,4 +4,4 @@ public record BrezelConfig(Settings Settings, JobDefinition[] Jobs);
 
 public record Settings(string? Timezone, string? LogDir);
 
-public record JobDefinition(string Name, string Schedule, string Command);
+public record JobDefinition(string Name, string Schedule, string Command, TimeSpan? Timeout = null);
