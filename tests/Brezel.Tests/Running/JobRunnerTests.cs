@@ -52,7 +52,7 @@ public class JobRunnerTests
     public async Task RunJob_Timeout_KillsJob()
     {
         // sleep long enough to get killed
-        var job = new JobDefinition("slow", "* * * * *", SleepCmd(30), Timeout: TimeSpan.FromMilliseconds(300));
+        var job = new JobDefinition("slow", "* * * * *", SleepCmd(30), Timeout: TimeSpan.FromMilliseconds(500));
         var result = await JobRunner.RunJobAsync(job);
         Assert.Equal(-1, result.ExitCode);
     }
