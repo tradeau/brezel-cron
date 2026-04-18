@@ -9,6 +9,9 @@ public class JobRunnerTests
     private static string EchoCmd(string msg) =>
         OperatingSystem.IsWindows() ? $"cmd.exe /c echo {msg}" : $"echo {msg}";
 
+    private static string SleepCmd(int seconds) =>
+        OperatingSystem.IsWindows() ? $"ping -n {seconds + 1} 127.0.0.1" : $"sleep {seconds}";
+
     private static JobDefinition MakeJob(string name, string cmd) =>
         new(name, "* * * * *", cmd);
 
@@ -43,5 +46,22 @@ public class JobRunnerTests
         var result = await JobRunner.RunJobAsync(job);
         Assert.True(result.Success);
         Assert.Contains("hello", result.Output);
+    }
+
+    [Fact]
+    public async Task RunJob_Timeout_KillsJob()
+    {
+        // sleep long enough to get killed
+        var job = new JobDefinition("slow", "* * * * *", SleepCmd(30), Timeout: TimeSpan.FromMilliseconds(300));
+        var result = await JobRunner.RunJobAsync(job);
+        Assert.Equal(-1, result.ExitCode);
+    }
+
+    [Fact]
+    public async Task RunJob_NoTimeout_RunsNormally()
+    {
+        var job = new JobDefinition("ok", "* * * * *", "echo hi");
+        var result = await JobRunner.RunJobAsync(job);
+        Assert.True(result.Success);
     }
 }
