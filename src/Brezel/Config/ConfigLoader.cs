@@ -45,7 +45,10 @@ public static class ConfigLoader
                 TimeSpan? timeout = null;
                 if (jt.TryGetValue("timeout", out var rawTo) && rawTo is string toStr)
                     timeout = Duration.Parse(toStr);
-                jobs.Add(new JobDefinition(name, sched, cmd, timeout));
+                int retries = 0;
+                if (jt.TryGetValue("retries", out var rawRet) && rawRet is long retLong)
+                    retries = (int)retLong;
+                jobs.Add(new JobDefinition(name, sched, cmd, timeout, retries));
             }
         }
 
