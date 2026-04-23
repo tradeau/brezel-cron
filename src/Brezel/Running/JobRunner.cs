@@ -8,6 +8,30 @@ public class JobRunner
 {
     public static async Task<RunResult> RunJobAsync(JobDefinition job, CancellationToken ct = default)
     {
+        RunResult? last = null;
+        int maxAttempts = Math.Max(1, job.Retries + 1);
+
+        for (int attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            if (attempt > 1)
+            {
+                // exponential backoff: 2^(attempt-2) * 5s
+                // TODO: add jitter
+                var delay = TimeSpan.FromSeconds(5 * Math.Pow(2, attempt - 2));
+                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] retry {attempt - 1}/{job.Retries}: {job.Name} (wait {delay.TotalSeconds}s)");
+                await Task.Delay(delay, ct);
+            }
+
+            last = await RunOnce(job, ct);
+            if (last.Success || ct.IsCancellationRequested)
+                break;
+        }
+
+        return last!;
+    }
+
+    private static async Task<RunResult> RunOnce(JobDefinition job, CancellationToken ct)
+    {
         Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] start: {job.Name}");
 
         var sb = new StringBuilder();
