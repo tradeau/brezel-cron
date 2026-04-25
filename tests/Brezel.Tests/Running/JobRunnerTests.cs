@@ -64,4 +64,21 @@ public class JobRunnerTests
         var result = await JobRunner.RunJobAsync(job);
         Assert.True(result.Success);
     }
+
+    [Fact]
+    public async Task RunJob_Retries_Zero_NoRetry()
+    {
+        var job = new JobDefinition("fail", "* * * * *", "exit 1", Retries: 0);
+        var result = await JobRunner.RunJobAsync(job);
+        Assert.False(result.Success);
+        Assert.Equal(1, result.ExitCode);
+    }
+
+    [Fact]
+    public async Task RunJob_Success_NoRetryNeeded()
+    {
+        var job = new JobDefinition("ok", "* * * * *", "echo ok", Retries: 3);
+        var result = await JobRunner.RunJobAsync(job);
+        Assert.True(result.Success);
+    }
 }
