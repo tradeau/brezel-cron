@@ -64,6 +64,8 @@ public class JobRunner
         }
         catch (OperationCanceledException)
         {
+            // saloperie de sh -c : kill() only reaches the shell, restic keeps running as orphan.
+            // need to kill the whole process group. TODO: setsid on Unix
             proc.Kill(entireProcessTree: true);
             if (!ct.IsCancellationRequested)
             {
