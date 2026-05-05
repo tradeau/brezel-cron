@@ -44,7 +44,7 @@ public class JobRunner
             UseShellExecute        = false,
         };
 
-        using var proc = Process.Start(psi)!;
+        using var proc = Process.Start(ProcessGroup.Wrap(psi))!;
         proc.OutputDataReceived += (_, e) => { if (e.Data != null) sb.AppendLine(e.Data); };
         proc.ErrorDataReceived  += (_, e) => { if (e.Data != null) sb.AppendLine(e.Data); };
         proc.BeginOutputReadLine();
@@ -65,8 +65,8 @@ public class JobRunner
         catch (OperationCanceledException)
         {
             // saloperie de sh -c : kill() only reaches the shell, restic keeps running as orphan.
-            // need to kill the whole process group. TODO: setsid on Unix
-            proc.Kill(entireProcessTree: true);
+            // kill the process group (setsid on Unix, job object on Windows).
+            ProcessGroup.KillGroup(proc);
             if (!ct.IsCancellationRequested)
             {
                 Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] timeout: {job.Name}");
