@@ -81,4 +81,17 @@ public class JobRunnerTests
         var result = await JobRunner.RunJobAsync(job);
         Assert.True(result.Success);
     }
+
+    [Fact]
+    public async Task RunJob_Timeout_KillsChildProcess()
+    {
+        // the sleep is a child of the shell, both should be killed
+        var job = new JobDefinition("slow2", "* * * * *", SleepCmd(30), Timeout: TimeSpan.FromMilliseconds(500));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var result = await JobRunner.RunJobAsync(job);
+        sw.Stop();
+        Assert.Equal(-1, result.ExitCode);
+        // should have been killed well before the full sleep duration
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5));
+    }
 }
