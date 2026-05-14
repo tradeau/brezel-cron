@@ -16,7 +16,20 @@ public sealed class JobLogger : IDisposable
 
     public void Write(string line) => _writer.WriteLine(line);
 
-    public void Dispose() => _writer.Dispose();
+    public void Dispose()
+    {
+        _writer.Dispose();
+        Rotate(Path.GetDirectoryName(LogPath)!, keep: 5);
+    }
+
+    public static void Rotate(string dir, int keep = 5)
+    {
+        var files = Directory.GetFiles(dir, "run-*.log")
+            .OrderByDescending(f => f)
+            .ToArray();
+        foreach (var old in files.Skip(keep))
+            File.Delete(old);
+    }
 
     public static string DefaultLogDir()
         => Path.Combine(
