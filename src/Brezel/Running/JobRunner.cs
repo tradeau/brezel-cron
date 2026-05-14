@@ -1,12 +1,14 @@
 using System.Diagnostics;
 using System.Text;
 using Brezel.Config;
+using Brezel.Logs;
 
 namespace Brezel.Running;
 
 public class JobRunner
 {
-    public static async Task<RunResult> RunJobAsync(JobDefinition job, CancellationToken ct = default)
+    public static async Task<RunResult> RunJobAsync(JobDefinition job, CancellationToken ct = default,
+        string? logDir = null)
     {
         RunResult? last = null;
         int maxAttempts = Math.Max(1, job.Retries + 1);
@@ -22,7 +24,7 @@ public class JobRunner
                 await Task.Delay(delay, ct);
             }
 
-            last = await RunOnce(job, ct);
+            last = await RunOnce(job, ct, logDir);
             if (last.Success || ct.IsCancellationRequested)
                 break;
         }
@@ -30,11 +32,14 @@ public class JobRunner
         return last!;
     }
 
-    private static async Task<RunResult> RunOnce(JobDefinition job, CancellationToken ct)
+    private static async Task<RunResult> RunOnce(JobDefinition job, CancellationToken ct,
+        string? logDir)
     {
         Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] start: {job.Name}");
 
         var sb = new StringBuilder();
+        using var logger = logDir != null ? new JobLogger(logDir, job.Name) : null;
+
         var psi = new ProcessStartInfo
         {
             FileName               = OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh",
@@ -45,8 +50,18 @@ public class JobRunner
         };
 
         using var proc = Process.Start(ProcessGroup.Wrap(psi))!;
-        proc.OutputDataReceived += (_, e) => { if (e.Data != null) sb.AppendLine(e.Data); };
-        proc.ErrorDataReceived  += (_, e) => { if (e.Data != null) sb.AppendLine(e.Data); };
+        proc.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data == null) return;
+            sb.AppendLine(e.Data);
+            logger?.Write(e.Data);
+        };
+        proc.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data == null) return;
+            sb.AppendLine(e.Data);
+            logger?.Write(e.Data);
+        };
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
 

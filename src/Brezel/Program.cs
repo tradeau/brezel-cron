@@ -99,6 +99,7 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
     var tz = Scheduler.ResolveTimeZone(cfg.Settings.Timezone);
     var scheduler = new Scheduler(tz: tz);
     var guard = new OverlapGuard();
+    var logDir = cfg.Settings.LogDir ?? Brezel.Logs.JobLogger.DefaultLogDir();
     var schedules = cfg.Jobs
         .Select(j => (Job: j, Sched: Schedule.Parse(j.Schedule)))
         .ToArray();
@@ -130,7 +131,7 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
                     Console.WriteLine($"[{nowTrunc:HH:mm}] skip {job.Name}: still running");
                     continue;
                 }
-                tasks.Add(JobRunner.RunJobAsync(job, cts.Token)
+                tasks.Add(JobRunner.RunJobAsync(job, cts.Token, logDir)
                     .ContinueWith(_ => guard.Exit(job.Name)));
             }
         }
