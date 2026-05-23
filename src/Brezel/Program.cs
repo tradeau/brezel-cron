@@ -86,7 +86,14 @@ static void ShowLogs(string configPath, string? jobName, bool follow)
 
     if (!follow)
     {
-        // show latest run
+        // show list of runs, then print latest
+        Console.WriteLine($"logs for '{jobName}' ({files.Length} run(s)):");
+        for (int i = 0; i < Math.Min(files.Length, 5); i++)
+        {
+            var fi = new FileInfo(files[i]);
+            Console.WriteLine($"  {fi.Name}  ({fi.Length} bytes)");
+        }
+        Console.WriteLine();
         Console.Write(File.ReadAllText(files[0]));
         return;
     }
