@@ -16,6 +16,7 @@ public static class CliArgs
         Console.Error.WriteLine("  run      start the scheduler");
         Console.Error.WriteLine("  list     show jobs and next run times");
         Console.Error.WriteLine("  check    validate config file");
+        Console.Error.WriteLine("  logs     show job run logs");
         Console.Error.WriteLine("  version  show version");
     }
 }

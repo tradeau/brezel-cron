@@ -1,6 +1,7 @@
 using Brezel;
 using Brezel.Cli;
 using Brezel.Config;
+using Brezel.Logs;
 using Brezel.Running;
 using Brezel.Scheduling;
 using System.Collections.Concurrent;
@@ -36,6 +37,14 @@ switch (cmd)
         CheckConfig(configPath);
         break;
 
+    case "logs":
+    {
+        var jobName = restList.Count > 0 ? restList[0] : null;
+        bool follow = restList.Contains("-f");
+        ShowLogs(configPath, jobName, follow);
+        break;
+    }
+
     case "--help":
     case "help":
         CliArgs.PrintUsage();
@@ -46,6 +55,60 @@ switch (cmd)
         CliArgs.PrintUsage();
         Environment.Exit(1);
         break;
+}
+
+static void ShowLogs(string configPath, string? jobName, bool follow)
+{
+    var cfg = LoadConfig(configPath);
+    var logDir = cfg.Settings.LogDir ?? JobLogger.DefaultLogDir();
+
+    if (jobName == null)
+    {
+        Console.Error.WriteLine("usage: brezel logs <name> [-f]");
+        Environment.Exit(1);
+    }
+
+    var dir = Path.Combine(logDir, jobName);
+    if (!Directory.Exists(dir))
+    {
+        Console.Error.WriteLine($"no logs for '{jobName}'");
+        return;
+    }
+
+    var files = Directory.GetFiles(dir, "run-*.log")
+        .OrderByDescending(f => f)
+        .ToArray();
+    if (files.Length == 0)
+    {
+        Console.Error.WriteLine($"no logs for '{jobName}'");
+        return;
+    }
+
+    if (!follow)
+    {
+        // show list of runs, then print latest
+        Console.WriteLine($"logs for '{jobName}' ({files.Length} run(s)):");
+        for (int i = 0; i < Math.Min(files.Length, 5); i++)
+        {
+            var fi = new FileInfo(files[i]);
+            Console.WriteLine($"  {fi.Name}  ({fi.Length} bytes)");
+        }
+        Console.WriteLine();
+        Console.Write(File.ReadAllText(files[0]));
+        return;
+    }
+
+    // -f: tail and follow the latest log file
+    using var fs = new FileStream(files[0], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+    using var sr = new StreamReader(fs);
+    Console.Write(sr.ReadToEnd());
+    Console.CancelKeyPress += (_, e) => e.Cancel = true;
+    while (!Console.KeyAvailable)
+    {
+        var line = sr.ReadLine();
+        if (line != null) Console.WriteLine(line);
+        else Thread.Sleep(500);
+    }
 }
 
 static void CheckConfig(string path)
