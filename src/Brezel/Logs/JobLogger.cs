@@ -28,7 +28,14 @@ public sealed class JobLogger : IDisposable
             .OrderByDescending(f => f)
             .ToArray();
         foreach (var old in files.Skip(keep))
-            File.Delete(old);
+        {
+            try { File.Delete(old); }
+            catch (IOException)
+            {
+                // bordel, fichier encore ouvert par un autre handle (Windows) - on reessaie pas,
+                // le prochain rotate s'en occupera
+            }
+        }
     }
 
     public static string DefaultLogDir()
