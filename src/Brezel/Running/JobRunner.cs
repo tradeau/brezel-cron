@@ -8,7 +8,7 @@ namespace Brezel.Running;
 public class JobRunner
 {
     public static async Task<RunResult> RunJobAsync(JobDefinition job, CancellationToken ct = default,
-        string? logDir = null)
+        string? logDir = null, JobHistory? history = null)
     {
         RunResult? last = null;
         int maxAttempts = Math.Max(1, job.Retries + 1);
@@ -24,7 +24,13 @@ public class JobRunner
                 await Task.Delay(delay, ct);
             }
 
-            last = await RunOnce(job, ct, logDir);
+            var started = DateTimeOffset.UtcNow;
+            last = await RunOnce(job, ct, logDir, history);
+            if (history != null)
+            {
+                var elapsed = DateTimeOffset.UtcNow - started;
+                history.Append(new RunRecord(job.Name, started, (long)elapsed.TotalMilliseconds, last.ExitCode));
+            }
             if (last.Success || ct.IsCancellationRequested)
                 break;
         }
@@ -33,7 +39,7 @@ public class JobRunner
     }
 
     private static async Task<RunResult> RunOnce(JobDefinition job, CancellationToken ct,
-        string? logDir)
+        string? logDir, JobHistory? history)
     {
         Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] start: {job.Name}");
 
