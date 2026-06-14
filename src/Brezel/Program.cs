@@ -145,13 +145,17 @@ static Task ListJobs(string configPath)
     var cfg = LoadConfig(configPath);
     var tz = Scheduler.ResolveTimeZone(cfg.Settings.Timezone);
     var now = new Scheduler(tz: tz).LocalNow();
-    Console.WriteLine($"{"NAME",-20} {"SCHEDULE",-20} NEXT RUN");
-    Console.WriteLine(new string('-', 60));
+    var history = new JobHistory(JobHistory.DefaultStateDir());
+    Console.WriteLine($"{"NAME",-20} {"SCHEDULE",-20} {"NEXT RUN",-17} {"LAST",-10} DUR");
+    Console.WriteLine(new string('-', 76));
     foreach (var job in cfg.Jobs)
     {
         var sched = Schedule.Parse(job.Schedule);
         var next  = sched.GetNext(now);
-        Console.WriteLine($"{job.Name,-20} {job.Schedule,-20} {next:yyyy-MM-dd HH:mm}");
+        var last  = history.ReadLast(job.Name);
+        var status = last == null ? "-" : (last.Success ? "ok" : $"exit {last.ExitCode}");
+        var dur    = last == null ? "-" : TimeSpan.FromMilliseconds(last.DurationMs).ToString(@"m\:ss");
+        Console.WriteLine($"{job.Name,-20} {job.Schedule,-20} {next:yyyy-MM-dd HH:mm}  {status,-10} {dur}");
     }
     return Task.CompletedTask;
 }
