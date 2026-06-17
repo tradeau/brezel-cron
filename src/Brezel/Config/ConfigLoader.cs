@@ -22,9 +22,12 @@ public static class ConfigLoader
         var settings = new Settings(null, null);
         if (table.TryGetValue("settings", out var rawSt) && rawSt is TomlTable st)
         {
+            bool? webUi = null;
+            if (st.TryGetValue("web_ui", out var rawWu) && rawWu is bool wu) webUi = wu;
             settings = new Settings(
                 st.TryGetValue("timezone", out var tz) ? tz as string : null,
-                st.TryGetValue("log_dir",  out var ld) ? ld as string : null
+                st.TryGetValue("log_dir",  out var ld) ? ld as string : null,
+                webUi
             );
         }
 
