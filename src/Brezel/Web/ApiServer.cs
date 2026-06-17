@@ -1,0 +1,64 @@
+using System.Text.Json;
+using Brezel.Config;
+using Brezel.Running;
+using Brezel.Scheduling;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
+namespace Brezel.Web;
+
+public sealed class ApiServer
+{
+    private const string BaseUrl = "http://127.0.0.1:7788";
+
+    private readonly BrezelConfig _cfg;
+    private readonly JobHistory _history;
+    private WebApplication? _app;
+
+    public ApiServer(BrezelConfig cfg, JobHistory history)
+    {
+        _cfg     = cfg;
+        _history = history;
+    }
+
+    public Task StartAsync(CancellationToken ct)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.WebHost.UseUrls(BaseUrl);
+        _app = builder.Build();
+
+        _app.MapGet("/api/jobs", () =>
+        {
+            var tz  = Scheduler.ResolveTimeZone(_cfg.Settings.Timezone);
+            var now = new Scheduler(tz: tz).LocalNow();
+            var rows = _cfg.Jobs.Select(j =>
+            {
+                var last = _history.ReadLast(j.Name);
+                return new JobStatus(j.Name, j.Schedule,
+                    Schedule.Parse(j.Schedule).GetNext(now).ToString("o"),
+                    last?.ExitCode, last?.DurationMs, last?.StartedAt.ToString("o"));
+            }).ToArray();
+            return Results.Json(rows, BrezelJsonContext.Default.JobStatusArray);
+        });
+
+        _app.MapGet("/api/runs", (int? n) =>
+        {
+            var all = _history.ReadAll().TakeLast(n ?? 50).ToArray();
+            return Results.Json(all, BrezelJsonContext.Default.RunRecordArray);
+        });
+
+        _app.MapPost("/api/jobs/{name}/trigger", async (string name, CancellationToken ct) =>
+        {
+            var job = _cfg.Jobs.FirstOrDefault(j => j.Name == name);
+            if (job == null) return Results.NotFound(new { error = $"job '{name}' not found" });
+            _ = JobRunner.RunJobAsync(job, ct, null, _history);
+            return Results.Accepted();
+        });
+
+        return _app.StartAsync(ct);
+    }
+
+    public Task StopAsync(CancellationToken ct) => _app?.StopAsync(ct) ?? Task.CompletedTask;
+}
