@@ -4,6 +4,7 @@ using Brezel.Config;
 using Brezel.Logs;
 using Brezel.Running;
 using Brezel.Scheduling;
+using Brezel.Web;
 using System.Collections.Concurrent;
 
 var (cmd, rest) = CliArgs.Parse(args);
@@ -173,6 +174,14 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
         .Select(j => (Job: j, Sched: Schedule.Parse(j.Schedule)))
         .ToArray();
 
+    ApiServer? api = null;
+    if (cfg.Settings.WebUi == true)
+    {
+        api = new ApiServer(cfg, history);
+        await api.StartAsync(CancellationToken.None);
+        Console.WriteLine("brezel api: http://127.0.0.1:7788");
+    }
+
     Console.WriteLine($"brezel - {cfg.Jobs.Length} jobs loaded from {configPath}");
     using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
     Console.CancelKeyPress += (_, e) =>
@@ -219,4 +228,5 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
             catch (OperationCanceledException) { break; }
         }
     }
+    if (api != null) await api.StopAsync(CancellationToken.None);
 }
