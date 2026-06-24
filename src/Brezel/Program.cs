@@ -46,6 +46,13 @@ switch (cmd)
         break;
     }
 
+    case "trigger":
+    {
+        var jobName = restList.Count > 0 ? restList[0] : null;
+        await TriggerJob(configPath, jobName);
+        break;
+    }
+
     case "--help":
     case "help":
         CliArgs.PrintUsage();
@@ -56,6 +63,47 @@ switch (cmd)
         CliArgs.PrintUsage();
         Environment.Exit(1);
         break;
+}
+
+static async Task TriggerJob(string configPath, string? jobName)
+{
+    if (jobName == null)
+    {
+        Console.Error.WriteLine("usage: brezel trigger <name>");
+        Environment.Exit(1);
+    }
+
+    // try the running daemon first
+    try
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        var resp = await http.PostAsync($"http://127.0.0.1:7788/api/jobs/{Uri.EscapeDataString(jobName)}/trigger",
+            null);
+        if (resp.IsSuccessStatusCode)
+        {
+            Console.WriteLine($"triggered '{jobName}' via daemon");
+            return;
+        }
+    }
+    catch
+    {
+        // no daemon, run inline
+    }
+
+    var cfg = LoadConfig(configPath);
+    var job = cfg.Jobs.FirstOrDefault(j => j.Name == jobName);
+    if (job == null)
+    {
+        Console.Error.WriteLine($"job '{jobName}' not found in config");
+        Environment.Exit(1);
+    }
+    Console.WriteLine($"no daemon running, running '{jobName}' inline");
+    var history = new JobHistory(JobHistory.DefaultStateDir());
+    var result  = await JobRunner.RunJobAsync(job, CancellationToken.None,
+        cfg.Settings.LogDir ?? Brezel.Logs.JobLogger.DefaultLogDir(), history);
+    Console.Write(result.Output);
+    if (!result.Success)
+        Environment.Exit(result.ExitCode);
 }
 
 static void ShowLogs(string configPath, string? jobName, bool follow)

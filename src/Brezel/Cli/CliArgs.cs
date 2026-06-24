@@ -17,6 +17,7 @@ public static class CliArgs
         Console.Error.WriteLine("  list     show jobs and next run times");
         Console.Error.WriteLine("  check    validate config file");
         Console.Error.WriteLine("  logs     show job run logs");
+        Console.Error.WriteLine("  trigger  trigger a job (via daemon or inline)");
         Console.Error.WriteLine("  version  show version");
     }
 }
