@@ -50,6 +50,7 @@ Commands:
   list     list jobs and next run time
   check    validate config file
   logs     show job run logs
+  trigger  trigger a job (via daemon or inline)
   version  show version
 ```
 
@@ -59,7 +60,20 @@ brezel list
 brezel check --config /etc/brezel/brezel.toml
 brezel logs backup
 brezel logs backup -f
+brezel trigger backup
 ```
+
+## Local API
+
+Enable with `web_ui = true` in `[settings]`. Binds to `127.0.0.1:7788`.
+
+```
+GET  /api/jobs              list jobs with last status
+GET  /api/runs?n=50         last N run records
+POST /api/jobs/{name}/trigger  trigger a job immediately
+```
+
+`brezel trigger <name>` calls the API if a daemon is listening, otherwise runs the job inline.
 
 ## Build
 
