@@ -58,4 +58,22 @@ public class ScheduleTests
         Assert.Equal(30, next.Minute);
         Assert.Equal(new DateOnly(2026, 3, 1), DateOnly.FromDateTime(next));
     }
+
+    [Fact]
+    public void RebootSchedule_FiresOnce()
+    {
+        var s = Schedule.Parse("@reboot");
+        var now = DateTime.Now;
+        var first = s.GetNext(now);
+        Assert.Equal(now, first);
+        var second = s.GetNext(now);
+        Assert.Equal(DateTime.MaxValue, second);
+    }
+
+    [Fact]
+    public void RebootSchedule_Parse_ReturnsRebootSchedule()
+    {
+        var s = Schedule.Parse("@reboot");
+        Assert.IsType<RebootSchedule>(s);
+    }
 }
