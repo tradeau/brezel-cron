@@ -240,6 +240,18 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
         Console.WriteLine("stopping...");
     };
 
+    // fire @reboot jobs immediately at startup
+    foreach (var (job, sched) in schedules)
+    {
+        if (sched is RebootSchedule rb)
+        {
+            rb.GetNext(DateTime.Now); // consume the fire token
+            if (guard.TryEnter(job.Name))
+                _ = JobRunner.RunJobAsync(job, cts.Token, logDir, history)
+                    .ContinueWith(_ => guard.Exit(job.Name));
+        }
+    }
+
     while (!cts.Token.IsCancellationRequested)
     {
         var now = scheduler.LocalNow();
@@ -250,6 +262,7 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
         {
             foreach (var (job, sched) in schedules)
             {
+                if (sched is RebootSchedule) continue; // already ran at startup
                 var prev = nowTrunc.AddMinutes(-1);
                 if (sched.GetNext(prev) != nowTrunc) continue;
                 if (!guard.TryEnter(job.Name))

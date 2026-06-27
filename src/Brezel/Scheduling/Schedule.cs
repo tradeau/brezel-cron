@@ -25,6 +25,7 @@ public abstract class Schedule
             "@daily"   => new CronSchedule(CronExpression.Parse("0 0 * * *")),
             "@weekly"  => new CronSchedule(CronExpression.Parse("0 0 * * 0")),
             "@monthly" => new CronSchedule(CronExpression.Parse("0 0 1 * *")),
+            "@reboot"  => new RebootSchedule(),
             _          => new CronSchedule(CronExpression.Parse(expr)),
         };
     }
@@ -33,6 +34,21 @@ public abstract class Schedule
 public sealed class CronSchedule(CronExpression cron) : Schedule
 {
     public override DateTime GetNext(DateTime from) => cron.GetNext(from);
+}
+
+// runs once at startup, never again
+public sealed class RebootSchedule : Schedule
+{
+    private bool _fired;
+
+    public override DateTime GetNext(DateTime from)
+    {
+        if (_fired) return DateTime.MaxValue;
+        _fired = true;
+        return from;
+    }
+
+    public bool HasFired => _fired;
 }
 
 public sealed class EverySchedule(TimeSpan interval) : Schedule
