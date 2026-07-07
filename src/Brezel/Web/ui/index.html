@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>brezel</title>
+  <style>
+    body { font-family: monospace; max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.4rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: .3rem .6rem; text-align: left; }
+    th { background: #f4f4f4; }
+    code { background: #eee; padding: .1rem .3rem; border-radius: 3px; }
+    .ok { color: green; }
+    .err { color: red; }
+  </style>
+</head>
+<body>
+  <h1>🥨 brezel</h1>
+  <section id="jobs-section">
+    <h2>Jobs</h2>
+    <table id="jobs">
+      <thead>
+        <tr>
+          <th>name</th>
+          <th>schedule</th>
+          <th>next run</th>
+          <th>last</th>
+          <th>dur</th>
+        </tr>
+      </thead>
+      <tbody><tr><td colspan="5">loading...</td></tr></tbody>
+    </table>
+  </section>
+  <section id="runs-section" style="margin-top:2rem">
+    <h2>Recent runs</h2>
+    <ul id="runs"><li>loading...</li></ul>
+  </section>
+  <script src="app.js"></script>
+</body>
+</html>
