@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --outdir=../wwwroot --minify",
-    "watch": "esbuild src/main.ts --bundle --outdir=../wwwroot --watch",
+    "build": "esbuild src/main.ts --bundle --outfile=../wwwroot/app.js --minify && cp index.html ../wwwroot/index.html",
+    "watch": "esbuild src/main.ts --bundle --outfile=../wwwroot/app.js --watch",
     "test": "node --test test/**/*.test.ts --experimental-transform-types"
   },
   "devDependencies": {
