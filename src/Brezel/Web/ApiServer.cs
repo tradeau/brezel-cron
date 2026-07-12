@@ -28,6 +28,7 @@ public sealed class ApiServer
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.WebHost.UseUrls(BaseUrl);
         _app = builder.Build();
+        _app.UseStaticFiles();
 
         _app.MapGet("/api/jobs", () =>
         {
