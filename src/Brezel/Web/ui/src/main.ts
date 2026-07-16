@@ -37,18 +37,25 @@ async function renderJobs(): Promise<void> {
 }
 
 async function renderRuns(): Promise<void> {
-  const runs = await fetchRuns(20);
-  const ul = document.querySelector<HTMLElement>('#runs')!;
-  ul.innerHTML = '';
+  const runs = await fetchRuns(50);
+  const tbody = document.querySelector<HTMLElement>('#runs')!;
+  const countEl = document.querySelector<HTMLElement>('#runs-count');
+  tbody.innerHTML = '';
+  if (countEl) countEl.textContent = `(${runs.length})`;
   if (runs.length === 0) {
-    ul.innerHTML = '<li>no runs yet</li>';
+    tbody.innerHTML = '<tr><td colspan="4">no runs yet</td></tr>';
     return;
   }
   for (const r of [...runs].reverse()) {
-    const li = document.createElement('li');
+    const tr = document.createElement('tr');
     const cls = r.exit_code === 0 ? 'ok' : 'err';
-    li.innerHTML = `<span class="${cls}">[${r.exit_code === 0 ? 'ok' : 'err'}]</span> ${r.name} &mdash; ${r.started_at} (${durText(r.duration_ms)})`;
-    ul.appendChild(li);
+    tr.innerHTML = `
+      <td>${r.name}</td>
+      <td>${r.started_at}</td>
+      <td>${durText(r.duration_ms)}</td>
+      <td class="${cls}">${r.exit_code}</td>
+    `;
+    tbody.appendChild(tr);
   }
 }
 
