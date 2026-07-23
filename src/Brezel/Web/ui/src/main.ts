@@ -1,5 +1,5 @@
 // bonne fete nationale
-import { fetchJobs, fetchRuns } from './api';
+import { fetchJobs, fetchRuns, fetchLogTail } from './api';
 
 function statusClass(exitCode: number | null): string {
   if (exitCode === null) return '';
@@ -18,6 +18,21 @@ function durText(ms: number | null): string {
   return `${Math.floor(s / 60)}m${String(s % 60).padStart(2, '0')}s`;
 }
 
+async function showLogs(name: string): Promise<void> {
+  const section = document.querySelector<HTMLElement>('#logs-section')!;
+  const pre = document.querySelector<HTMLElement>('#logs-content')!;
+  document.querySelector('#logs-job')!.textContent = name;
+  section.style.display = '';
+  pre.textContent = 'loading...';
+  const tail = await fetchLogTail(name);
+  pre.textContent = tail.lines.length ? tail.lines.join('\n') : '(no log)';
+  pre.scrollTop = pre.scrollHeight;
+}
+
+document.querySelector('#logs-close')?.addEventListener('click', () => {
+  (document.querySelector('#logs-section') as HTMLElement).style.display = 'none';
+});
+
 async function renderJobs(): Promise<void> {
   const jobs = await fetchJobs();
   const tbody = document.querySelector<HTMLElement>('#jobs tbody')!;
@@ -26,7 +41,7 @@ async function renderJobs(): Promise<void> {
     const tr = document.createElement('tr');
     const cls = statusClass(j.last_exit_code);
     tr.innerHTML = `
-      <td>${j.name}</td>
+      <td><a href="#" data-job="${j.name}">${j.name}</a></td>
       <td><code>${j.schedule}</code></td>
       <td>${j.next_run}</td>
       <td class="${cls}">${statusText(j.last_exit_code)}</td>
@@ -34,6 +49,12 @@ async function renderJobs(): Promise<void> {
     `;
     tbody.appendChild(tr);
   }
+  tbody.querySelectorAll('a[data-job]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      showLogs((a as HTMLElement).dataset['job']!).catch(console.error);
+    });
+  });
 }
 
 async function renderRuns(): Promise<void> {
