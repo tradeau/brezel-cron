@@ -58,6 +58,20 @@ public sealed class ApiServer
             return Results.Accepted();
         });
 
+        _app.MapGet("/api/logs/{name}/tail", (string name, int? n) =>
+        {
+            var logDir = _cfg.Settings.LogDir ?? Logs.JobLogger.DefaultLogDir();
+            var dir = Path.Combine(logDir, name);
+            if (!Directory.Exists(dir))
+                return Results.NotFound(new { error = $"no logs for '{name}'" });
+            var files = Directory.GetFiles(dir, "run-*.log").OrderByDescending(f => f).ToArray();
+            if (files.Length == 0)
+                return Results.NotFound(new { error = $"no logs for '{name}'" });
+            var lines = File.ReadLines(files[0]).TakeLast(n ?? 100).ToArray();
+            return Results.Json(new { file = Path.GetFileName(files[0]), lines },
+                BrezelJsonContext.Default.Options);
+        });
+
         return _app.StartAsync(ct);
     }
 

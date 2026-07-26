@@ -26,6 +26,18 @@ export async function fetchRuns(n = 50): Promise<RunRecord[]> {
   return r.json() as Promise<RunRecord[]>;
 }
 
+export interface LogTail {
+  file: string;
+  lines: string[];
+}
+
+export async function fetchLogTail(name: string, n = 100): Promise<LogTail> {
+  const r = await fetch(`/api/logs/${encodeURIComponent(name)}/tail?n=${n}`);
+  if (r.status === 404) return { file: '', lines: [] };
+  if (!r.ok) throw new Error(`logs ${name}: ${r.status}`);
+  return r.json() as Promise<LogTail>;
+}
+
 export async function triggerJob(name: string): Promise<void> {
   const r = await fetch(`/api/jobs/${encodeURIComponent(name)}/trigger`, { method: 'POST' });
   if (!r.ok) throw new Error(`trigger ${name}: ${r.status}`);
