@@ -1,21 +1,14 @@
 // bonne fete nationale
-import { fetchJobs, fetchRuns, fetchLogTail } from './api';
+import { fetchJobs, fetchRuns, fetchLogTail, triggerJob } from './api';
+import { formatDuration, statusLabel } from './format';
 
 function statusClass(exitCode: number | null): string {
   if (exitCode === null) return '';
   return exitCode === 0 ? 'ok' : 'err';
 }
 
-function statusText(exitCode: number | null): string {
-  if (exitCode === null) return '-';
-  return exitCode === 0 ? 'ok' : `exit ${exitCode}`;
-}
-
 function durText(ms: number | null): string {
-  if (ms === null) return '-';
-  const s = Math.round(ms / 1000);
-  if (s < 60) return `${s}s`;
-  return `${Math.floor(s / 60)}m${String(s % 60).padStart(2, '0')}s`;
+  return ms === null ? '-' : formatDuration(ms);
 }
 
 async function showLogs(name: string): Promise<void> {
@@ -44,8 +37,9 @@ async function renderJobs(): Promise<void> {
       <td><a href="#" data-job="${j.name}">${j.name}</a></td>
       <td><code>${j.schedule}</code></td>
       <td>${j.next_run}</td>
-      <td class="${cls}">${statusText(j.last_exit_code)}</td>
+      <td class="${cls}">${statusLabel(j.last_exit_code)}</td>
       <td>${durText(j.last_duration_ms)}</td>
+      <td><button class="run-now" data-job="${j.name}">run now</button></td>
     `;
     tbody.appendChild(tr);
   }
@@ -53,6 +47,20 @@ async function renderJobs(): Promise<void> {
     a.addEventListener('click', e => {
       e.preventDefault();
       showLogs((a as HTMLElement).dataset['job']!).catch(console.error);
+    });
+  });
+  tbody.querySelectorAll<HTMLButtonElement>('button.run-now').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = '...';
+      try {
+        await triggerJob(btn.dataset['job']!);
+        btn.textContent = 'sent';
+        setTimeout(() => { btn.textContent = 'run now'; btn.disabled = false; }, 2000);
+      } catch {
+        btn.textContent = 'error';
+        btn.disabled = false;
+      }
     });
   });
 }
