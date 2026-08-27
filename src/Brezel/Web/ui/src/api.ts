@@ -7,6 +7,7 @@ export interface Job {
   last_started_at: string | null;
 }
 
+// TODO: add pagination when history grows
 export interface RunRecord {
   name: string;
   started_at: string;
