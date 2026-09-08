@@ -55,6 +55,17 @@ public static class ConfigLoader
             }
         }
 
-        return new BrezelConfig(settings, jobs.ToArray());
+        NotifyConfig? notify = null;
+        if (table.TryGetValue("notify", out var rawNt) && rawNt is TomlTable nt)
+        {
+            var onFailure = Str(nt, "on_failure")
+                ?? throw new FormatException("[notify]: missing 'on_failure'");
+            notify = new NotifyConfig(onFailure, Str(nt, "ntfy_url"), Str(nt, "ntfy_topic"));
+        }
+
+        return new BrezelConfig(settings, jobs.ToArray(), notify);
     }
+
+    private static string? Str(TomlTable t, string key) =>
+        t.TryGetValue(key, out var v) ? v as string : null;
 }
