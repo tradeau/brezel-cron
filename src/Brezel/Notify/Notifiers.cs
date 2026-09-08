@@ -1,0 +1,20 @@
+using Brezel.Config;
+
+namespace Brezel.Notify;
+
+public static class Notifiers
+{
+    public const string DefaultNtfyUrl = "https://ntfy.sh";
+
+    public static INotifier? Create(NotifyConfig? cfg, HttpClient http)
+    {
+        if (cfg == null) return null;
+        return cfg.OnFailure switch
+        {
+            "ntfy" => new NtfyNotifier(http, cfg.NtfyUrl ?? DefaultNtfyUrl,
+                cfg.NtfyTopic ?? throw new FormatException("[notify]: ntfy needs 'ntfy_topic'")),
+            "none" => null,
+            _ => throw new FormatException($"[notify]: unknown on_failure '{cfg.OnFailure}'"),
+        };
+    }
+}

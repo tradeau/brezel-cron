@@ -2,13 +2,14 @@ using System.Diagnostics;
 using System.Text;
 using Brezel.Config;
 using Brezel.Logs;
+using Brezel.Notify;
 
 namespace Brezel.Running;
 
 public class JobRunner
 {
     public static async Task<RunResult> RunJobAsync(JobDefinition job, CancellationToken ct = default,
-        string? logDir = null, JobHistory? history = null)
+        string? logDir = null, JobHistory? history = null, INotifier? notifier = null)
     {
         RunResult? last = null;
         int maxAttempts = Math.Max(1, job.Retries + 1);
@@ -33,6 +34,19 @@ public class JobRunner
             }
             if (last.Success || ct.IsCancellationRequested)
                 break;
+        }
+
+        // only after the last retry, one message per failed run is enough
+        if (notifier != null && !last!.Success && !ct.IsCancellationRequested)
+        {
+            try
+            {
+                await notifier.NotifyFailureAsync(job, last, ct);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] notify failed for {job.Name}: {ex.Message}");
+            }
         }
 
         return last!;
