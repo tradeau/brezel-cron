@@ -2,6 +2,7 @@ using Brezel;
 using Brezel.Cli;
 using Brezel.Config;
 using Brezel.Logs;
+using Brezel.Notify;
 using Brezel.Running;
 using Brezel.Scheduling;
 using Brezel.Web;
@@ -97,6 +98,7 @@ static async Task TriggerJob(string configPath, string? jobName)
         Console.Error.WriteLine($"job '{jobName}' not found in config");
         Environment.Exit(1);
     }
+    // no notify for manual runs, you see the result anyway
     Console.WriteLine($"no daemon running, running '{jobName}' inline");
     var history = new JobHistory(JobHistory.DefaultStateDir());
     var result  = await JobRunner.RunJobAsync(job, CancellationToken.None,
@@ -221,6 +223,10 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
     var schedules = cfg.Jobs
         .Select(j => (Job: j, Sched: Schedule.Parse(j.Schedule)))
         .ToArray();
+    using var http = new HttpClient();
+    var notifier = Notifiers.Create(cfg.Notify, http);
+    if (notifier != null)
+        Console.WriteLine($"notify on failure: {cfg.Notify!.OnFailure}");
 
     ApiServer? api = null;
     if (cfg.Settings.WebUi == true)
@@ -247,7 +253,7 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
         {
             rb.GetNext(DateTime.Now); // consume the fire token
             if (guard.TryEnter(job.Name))
-                _ = JobRunner.RunJobAsync(job, cts.Token, logDir, history)
+                _ = JobRunner.RunJobAsync(job, cts.Token, logDir, history, notifier)
                     .ContinueWith(_ => guard.Exit(job.Name));
         }
     }
@@ -270,7 +276,7 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
                     Console.WriteLine($"[{nowTrunc:HH:mm}] skip {job.Name}: still running");
                     continue;
                 }
-                tasks.Add(JobRunner.RunJobAsync(job, cts.Token, logDir, history)
+                tasks.Add(JobRunner.RunJobAsync(job, cts.Token, logDir, history, notifier)
                     .ContinueWith(_ => guard.Exit(job.Name)));
             }
         }
