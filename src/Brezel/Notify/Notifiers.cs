@@ -13,6 +13,9 @@ public static class Notifiers
         {
             "ntfy" => new NtfyNotifier(http, cfg.NtfyUrl ?? DefaultNtfyUrl,
                 cfg.NtfyTopic ?? throw new FormatException("[notify]: ntfy needs 'ntfy_topic'")),
+            "gotify" => new GotifyNotifier(http,
+                cfg.GotifyUrl ?? throw new FormatException("[notify]: gotify needs 'gotify_url'"),
+                cfg.GotifyToken ?? throw new FormatException("[notify]: gotify needs 'gotify_token'")),
             "none" => null,
             _ => throw new FormatException($"[notify]: unknown on_failure '{cfg.OnFailure}'"),
         };
