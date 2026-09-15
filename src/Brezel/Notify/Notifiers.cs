@@ -16,6 +16,8 @@ public static class Notifiers
             "gotify" => new GotifyNotifier(http,
                 cfg.GotifyUrl ?? throw new FormatException("[notify]: gotify needs 'gotify_url'"),
                 cfg.GotifyToken ?? throw new FormatException("[notify]: gotify needs 'gotify_token'")),
+            "webhook" => new WebhookNotifier(http,
+                cfg.WebhookUrl ?? throw new FormatException("[notify]: webhook needs 'webhook_url'")),
             "none" => null,
             _ => throw new FormatException($"[notify]: unknown on_failure '{cfg.OnFailure}'"),
         };

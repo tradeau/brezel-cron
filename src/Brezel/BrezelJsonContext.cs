@@ -12,6 +12,7 @@ namespace Brezel;
 [JsonSerializable(typeof(JobStatus))]
 [JsonSerializable(typeof(JobStatus[]))]
 [JsonSerializable(typeof(GotifyMessage))]
+[JsonSerializable(typeof(WebhookPayload))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 internal partial class BrezelJsonContext : JsonSerializerContext
 {

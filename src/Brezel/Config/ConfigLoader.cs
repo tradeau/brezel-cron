@@ -61,7 +61,7 @@ public static class ConfigLoader
             var onFailure = Str(nt, "on_failure")
                 ?? throw new FormatException("[notify]: missing 'on_failure'");
             notify = new NotifyConfig(onFailure, Str(nt, "ntfy_url"), Str(nt, "ntfy_topic"),
-                Str(nt, "gotify_url"), Str(nt, "gotify_token"));
+                Str(nt, "gotify_url"), Str(nt, "gotify_token"), Str(nt, "webhook_url"));
         }
 
         return new BrezelConfig(settings, jobs.ToArray(), notify);
