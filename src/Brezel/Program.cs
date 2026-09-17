@@ -173,6 +173,12 @@ static void CheckConfig(string path)
             Schedule.Parse(job.Schedule); // throws if invalid
             Console.WriteLine($"  {job.Name}: schedule ok");
         }
+        if (cfg.Notify != null)
+        {
+            using var http = new HttpClient();
+            Notifiers.Create(cfg.Notify, http); // throws if a needed key is missing
+            Console.WriteLine($"  notify: {cfg.Notify.OnFailure} ok");
+        }
     }
     catch (Exception ex)
     {
