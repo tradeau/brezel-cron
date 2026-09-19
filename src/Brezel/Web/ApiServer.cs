@@ -53,7 +53,7 @@ public sealed class ApiServer
         _app.MapPost("/api/jobs/{name}/trigger", async (string name, CancellationToken ct) =>
         {
             var job = _cfg.Jobs.FirstOrDefault(j => j.Name == name);
-            if (job == null) return Results.NotFound(new { error = $"job '{name}' not found" });
+            if (job == null) return NotFound($"job '{name}' not found");
             _ = JobRunner.RunJobAsync(job, ct, null, _history);
             return Results.Accepted();
         });
@@ -63,17 +63,25 @@ public sealed class ApiServer
             var logDir = _cfg.Settings.LogDir ?? Logs.JobLogger.DefaultLogDir();
             var dir = Path.Combine(logDir, name);
             if (!Directory.Exists(dir))
-                return Results.NotFound(new { error = $"no logs for '{name}'" });
+                return NotFound($"no logs for '{name}'");
             var files = Directory.GetFiles(dir, "run-*.log").OrderByDescending(f => f).ToArray();
             if (files.Length == 0)
-                return Results.NotFound(new { error = $"no logs for '{name}'" });
-            var lines = File.ReadLines(files[0]).TakeLast(n ?? 100).ToArray();
-            return Results.Json(new { file = Path.GetFileName(files[0]), lines },
-                BrezelJsonContext.Default.Options);
+                return NotFound($"no logs for '{name}'");
+            // FileShare.ReadWrite: the job can still be writing in it
+            using var fs = new FileStream(files[0], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var sr = new StreamReader(fs);
+            var lines = sr.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r'))
+                .Where(l => l.Length > 0).TakeLast(n ?? 100).ToArray();
+            return Results.Json(new LogTail(Path.GetFileName(files[0]), lines),
+                BrezelJsonContext.Default.LogTail);
         });
 
         return _app.StartAsync(ct);
     }
 
     public Task StopAsync(CancellationToken ct) => _app?.StopAsync(ct) ?? Task.CompletedTask;
+
+    // anonymous types don't serialize in the AOT build, everything goes through BrezelJsonContext
+    private static IResult NotFound(string error) =>
+        Results.Json(new ApiError(error), BrezelJsonContext.Default.ApiError, statusCode: 404);
 }

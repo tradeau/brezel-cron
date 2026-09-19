@@ -173,6 +173,12 @@ static void CheckConfig(string path)
             Schedule.Parse(job.Schedule); // throws if invalid
             Console.WriteLine($"  {job.Name}: schedule ok");
         }
+        if (cfg.Notify != null)
+        {
+            using var http = new HttpClient();
+            Notifiers.Create(cfg.Notify, http); // throws if a needed key is missing
+            Console.WriteLine($"  notify: {cfg.Notify.OnFailure} ok");
+        }
     }
     catch (Exception ex)
     {
@@ -223,7 +229,8 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
     var schedules = cfg.Jobs
         .Select(j => (Job: j, Sched: Schedule.Parse(j.Schedule)))
         .ToArray();
-    using var http = new HttpClient();
+    // default is 100s, too long when ntfy.sh don't answer and the guard waits for us
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
     var notifier = Notifiers.Create(cfg.Notify, http);
     if (notifier != null)
         Console.WriteLine($"notify on failure: {cfg.Notify!.OnFailure}");
