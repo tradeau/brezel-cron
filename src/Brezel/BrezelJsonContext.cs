@@ -11,6 +11,8 @@ namespace Brezel;
 [JsonSerializable(typeof(RunRecord[]))]
 [JsonSerializable(typeof(JobStatus))]
 [JsonSerializable(typeof(JobStatus[]))]
+[JsonSerializable(typeof(LogTail))]
+[JsonSerializable(typeof(ApiError))]
 [JsonSerializable(typeof(GotifyMessage))]
 [JsonSerializable(typeof(WebhookPayload))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
