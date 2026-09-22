@@ -18,10 +18,8 @@ public class JobRunner
         {
             if (attempt > 1)
             {
-                // exponential backoff: 2^(attempt-2) * 5s
-                // TODO: add jitter
-                var delay = TimeSpan.FromSeconds(5 * Math.Pow(2, attempt - 2));
-                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] retry {attempt - 1}/{job.Retries}: {job.Name} (wait {delay.TotalSeconds}s)");
+                var delay = Backoff.Delay(attempt - 1);
+                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] retry {attempt - 1}/{job.Retries}: {job.Name} (wait {delay.TotalSeconds:0.0}s)");
                 await Task.Delay(delay, ct);
             }
 
