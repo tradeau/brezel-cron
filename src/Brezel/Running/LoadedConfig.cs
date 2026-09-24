@@ -16,4 +16,19 @@ public sealed record LoadedConfig(BrezelConfig Config, (JobDefinition Job, Sched
     }
 
     public static LoadedConfig Load(string path, HttpClient http) => From(ConfigLoader.Load(path), http);
+
+    // for reload: a broken file must not kill the daemon, the caller keeps the old config
+    public static LoadedConfig? TryLoad(string path, HttpClient http, out string? error)
+    {
+        try
+        {
+            error = null;
+            return Load(path, http);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return null;
+        }
+    }
 }

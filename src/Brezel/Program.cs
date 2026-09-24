@@ -282,9 +282,17 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
         {
             reload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             // running jobs keep their old JobDefinition, the guard is per name so no double run
-            live = LoadedConfig.Load(configPath, http);
-            api?.UpdateConfig(live.Config);
-            Console.WriteLine($"reloaded {configPath}: {live.Config.Jobs.Length} jobs");
+            var next = LoadedConfig.TryLoad(configPath, http, out var error);
+            if (next == null)
+            {
+                Console.WriteLine($"reload failed, keep the old config: {error}");
+            }
+            else
+            {
+                live = next;
+                api?.UpdateConfig(live.Config);
+                Console.WriteLine($"reloaded {configPath}: {live.Config.Jobs.Length} jobs");
+            }
         }
 
         var now = scheduler.LocalNow();
