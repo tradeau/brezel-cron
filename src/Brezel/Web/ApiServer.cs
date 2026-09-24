@@ -12,7 +12,7 @@ public sealed class ApiServer
 {
     private const string BaseUrl = "http://127.0.0.1:7788";
 
-    private readonly BrezelConfig _cfg;
+    private volatile BrezelConfig _cfg;
     private readonly JobHistory _history;
     private WebApplication? _app;
 
@@ -21,6 +21,8 @@ public sealed class ApiServer
         _cfg     = cfg;
         _history = history;
     }
+
+    public void UpdateConfig(BrezelConfig cfg) => _cfg = cfg;
 
     public Task StartAsync(CancellationToken ct)
     {
