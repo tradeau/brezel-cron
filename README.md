@@ -17,8 +17,10 @@ A small cron daemon written in C#/.NET. Runs jobs on a schedule, logs output, ha
 - **Timezone** - per-daemon timezone via `settings.timezone`
 - **Overlap guard** - skips a job that is still running from the previous tick
 - **Timeout** - kills the process group on timeout (setsid on Linux)
-- **Retries** - exponential backoff
+- **Retries** - exponential backoff with a bit of jitter
 - **Logs** - per-job per-run log files, rotation (keep last 5)
+- **Notifications** - ntfy, Gotify or a plain webhook when a job fails
+- **Reload** - `kill -HUP` reloads the jobs without stopping the running ones
 
 ## Config
 
@@ -26,6 +28,10 @@ A small cron daemon written in C#/.NET. Runs jobs on a schedule, logs output, ha
 [settings]
 timezone = "Europe/Paris"
 log_dir  = "/var/log/brezel"
+
+[notify]
+on_failure = "ntfy"
+ntfy_topic = "my-homelab"
 
 [[jobs]]
 name     = "backup"
@@ -39,6 +45,34 @@ name     = "cleanup"
 schedule = "0 4 * * 1"
 command  = "/opt/scripts/cleanup.sh"
 ```
+
+## Notifications
+
+When a job fails (after the last retry), brezel sends one message. Pick one in `[notify]`:
+
+| on_failure | keys |
+|---|---|
+| `ntfy` | `ntfy_topic`, `ntfy_url` (default `https://ntfy.sh`) |
+| `gotify` | `gotify_url`, `gotify_token` |
+| `webhook` | `webhook_url` |
+
+The webhook gets a POST with a JSON like this:
+
+```json
+{"job":"backup","status":"exit 3","exit_code":3,"host":"kringel","at":"2026-09-19T03:00:41+02:00","output_tail":"..."}
+```
+
+Manual runs (`brezel trigger`, the run now button) don't notify, you see the result anyway.
+
+## Reload
+
+```sh
+kill -HUP $(pidof brezel)
+```
+
+Reloads the jobs and `[notify]`. Running jobs continue with their old definition. If the new
+file is broken, brezel says it in the output and keeps the old config. `timezone`, `log_dir` and
+`web_ui` need a restart.
 
 ## Usage
 
@@ -95,6 +129,7 @@ dotnet publish src/Brezel/ -c Release -r linux-x64
 
 ## Notes
 
-- No web UI, no notifications, no systemd integration (use a service unit to run `brezel run`).
+- No systemd integration yet (use a service unit to run `brezel run`).
+- SIGHUP reload is Linux only. On Windows it's ignored.
 - AOT-compiled binary via `dotnet publish` with `PublishAot=true`.
 - Cross-compiling arm64 from x86 Linux requires the target toolchain; easier to build on the target.
