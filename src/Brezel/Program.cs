@@ -7,6 +7,7 @@ using Brezel.Running;
 using Brezel.Scheduling;
 using Brezel.Web;
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 
 var (cmd, rest) = CliArgs.Parse(args);
 
@@ -226,13 +227,10 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
     var logDir   = cfg.Settings.LogDir ?? Brezel.Logs.JobLogger.DefaultLogDir();
     var stateDir = JobHistory.DefaultStateDir();
     var history  = new JobHistory(stateDir);
-    var schedules = cfg.Jobs
-        .Select(j => (Job: j, Sched: Schedule.Parse(j.Schedule)))
-        .ToArray();
     // default is 100s, too long when ntfy.sh don't answer and the guard waits for us
     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-    var notifier = Notifiers.Create(cfg.Notify, http);
-    if (notifier != null)
+    var live = LoadedConfig.From(cfg, http);
+    if (live.Notifier != null)
         Console.WriteLine($"notify on failure: {cfg.Notify!.OnFailure}");
 
     ApiServer? api = null;
@@ -253,29 +251,60 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
         Console.WriteLine("stopping...");
     };
 
+    // SIGHUP = reload the config. only jobs and [notify], timezone / log_dir / web_ui need a restart.
+    var reload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    using var sighup = OperatingSystem.IsWindows()
+        ? null
+        : PosixSignalRegistration.Create(PosixSignal.SIGHUP, ctx =>
+        {
+            ctx.Cancel = true; // default action for SIGHUP is to exit
+            reload.TrySetResult();
+        });
+
+    var running = new List<Task>();
+
     // fire @reboot jobs immediately at startup
-    foreach (var (job, sched) in schedules)
+    foreach (var (job, sched) in live.Schedules)
     {
         if (sched is RebootSchedule rb)
         {
             rb.GetNext(DateTime.Now); // consume the fire token
             if (guard.TryEnter(job.Name))
-                _ = JobRunner.RunJobAsync(job, cts.Token, logDir, history, notifier)
-                    .ContinueWith(_ => guard.Exit(job.Name));
+                running.Add(JobRunner.RunJobAsync(job, cts.Token, logDir, history, live.Notifier)
+                    .ContinueWith(_ => guard.Exit(job.Name)));
         }
     }
 
+    var lastTick = DateTime.MinValue;
     while (!cts.Token.IsCancellationRequested)
     {
+        if (reload.Task.IsCompleted)
+        {
+            reload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            // running jobs keep their old JobDefinition, the guard is per name so no double run
+            var next = LoadedConfig.TryLoad(configPath, http, out var error);
+            if (next == null)
+            {
+                Console.WriteLine($"reload failed, keep the old config: {error}");
+            }
+            else
+            {
+                live = next;
+                api?.UpdateConfig(live.Config);
+                Console.WriteLine($"reloaded {configPath}: {live.Config.Jobs.Length} jobs");
+            }
+        }
+
         var now = scheduler.LocalNow();
         var nowTrunc = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
 
-        var tasks = new List<Task>();
-        if (!scheduler.IsInvalidTime(nowTrunc))
+        // lastTick: a reload (or an early wake up) in the same minute must not start the jobs again
+        if (nowTrunc > lastTick && !scheduler.IsInvalidTime(nowTrunc))
         {
-            foreach (var (job, sched) in schedules)
+            lastTick = nowTrunc;
+            foreach (var (job, sched) in live.Schedules)
             {
-                if (sched is RebootSchedule) continue; // already ran at startup
+                if (sched is RebootSchedule) continue; // only at real startup, not on reload
                 var prev = nowTrunc.AddMinutes(-1);
                 if (sched.GetNext(prev) != nowTrunc) continue;
                 if (!guard.TryEnter(job.Name))
@@ -283,24 +312,28 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
                     Console.WriteLine($"[{nowTrunc:HH:mm}] skip {job.Name}: still running");
                     continue;
                 }
-                tasks.Add(JobRunner.RunJobAsync(job, cts.Token, logDir, history, notifier)
+                // don't await here, a 2h backup must not block the other jobs
+                running.Add(JobRunner.RunJobAsync(job, cts.Token, logDir, history, live.Notifier)
                     .ContinueWith(_ => guard.Exit(job.Name)));
             }
         }
+        running.RemoveAll(t => t.IsCompleted);
 
-        if (tasks.Count > 0)
-        {
-            try { await Task.WhenAll(tasks); }
-            catch (OperationCanceledException) { break; }
-        }
-
-        var nextRun = schedules.Select(s => s.Sched.GetNext(nowTrunc)).Min();
-        var delay = nextRun - DateTime.Now;
+        var nextRun = live.Schedules
+            .Select(s => s.Sched.GetNext(nowTrunc))
+            .DefaultIfEmpty(DateTime.MaxValue)
+            .Min();
+        var delay = nextRun - scheduler.LocalNow();
+        // wake up at least every minute: no jobs / only @reboot, suspend, clock jumps
+        if (delay > TimeSpan.FromMinutes(1)) delay = TimeSpan.FromMinutes(1);
         if (delay > TimeSpan.Zero)
-        {
-            try { await Task.Delay(delay, cts.Token); }
-            catch (OperationCanceledException) { break; }
-        }
+            await Task.WhenAny(Task.Delay(delay, cts.Token), reload.Task);
+    }
+
+    if (running.Count > 0)
+    {
+        Console.WriteLine($"waiting for {running.Count} running job(s)...");
+        await Task.WhenAll(running);
     }
     if (api != null) await api.StopAsync(CancellationToken.None);
 }
