@@ -30,7 +30,10 @@ public sealed class ApiServer
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.WebHost.UseUrls(BaseUrl);
         _app = builder.Build();
-        _app.UseStaticFiles();
+
+        // the ui is embedded in the binary (see EmbedWebUi in the csproj), only 2 files
+        _app.MapGet("/", () => Embedded("index.html", "text/html; charset=utf-8"));
+        _app.MapGet("/app.js", () => Embedded("app.js", "text/javascript; charset=utf-8"));
 
         _app.MapGet("/api/jobs", () =>
         {
@@ -82,6 +85,15 @@ public sealed class ApiServer
     }
 
     public Task StopAsync(CancellationToken ct) => _app?.StopAsync(ct) ?? Task.CompletedTask;
+
+    private static IResult Embedded(string name, string contentType)
+    {
+        var stream = typeof(ApiServer).Assembly.GetManifestResourceStream($"wwwroot/{name}");
+        return stream == null
+            ? Results.Text("web ui not built, run 'npm install' in src/Brezel/Web/ui/ and rebuild",
+                "text/plain", statusCode: 404)
+            : Results.Stream(stream, contentType);
+    }
 
     // anonymous types don't serialize in the AOT build, everything goes through BrezelJsonContext
     private static IResult NotFound(string error) =>

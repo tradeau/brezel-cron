@@ -15,14 +15,30 @@
     <PackageReference Include="Tomlyn" Version="0.18.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- the ui sources are not content, only the bundle goes in the binary -->
+    <Content Remove="Web/ui/**" />
+    <None Remove="Web/wwwroot/**" />
+  </ItemGroup>
+
   <!-- build the TypeScript UI bundle when node_modules is present -->
-  <Target Name="BuildWebUi" BeforeTargets="Build"
+  <Target Name="BuildWebUi"
           Condition="Exists('$(MSBuildProjectDirectory)/Web/ui/node_modules')">
     <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)/Web/ui" />
   </Target>
   <Target Name="WarnMissingWebUi" BeforeTargets="Build"
           Condition="!Exists('$(MSBuildProjectDirectory)/Web/ui/node_modules')">
     <Warning Text="Web UI not built: run 'npm install' in src/Brezel/Web/ui/ to build it" />
+  </Target>
+
+  <!-- embed the bundle, the AOT binary is copied alone on the pi. the glob is evaluated
+       here and not at the top, so the files from the npm build just before are included -->
+  <Target Name="EmbedWebUi" BeforeTargets="PrepareForBuild" DependsOnTargets="BuildWebUi">
+    <ItemGroup>
+      <_WebUiFile Include="Web/wwwroot/**" />
+      <EmbeddedResource Include="@(_WebUiFile)" WithCulture="false"
+                        LogicalName="wwwroot/%(_WebUiFile.RecursiveDir)%(_WebUiFile.Filename)%(_WebUiFile.Extension)" />
+    </ItemGroup>
   </Target>
 
 </Project>
