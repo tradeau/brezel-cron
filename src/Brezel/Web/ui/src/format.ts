@@ -7,11 +7,11 @@ export function formatDuration(ms: number): string {
 }
 
 export function formatDate(iso: string): string {
-  // fait chier, Date.parse sans offset = UTC sur certains moteurs, forcer l'offset
-  // ex: "2026-08-01T14:00:00" -> parsed as UTC, displayed as 16:00 en CEST -> faux
-  // si l'iso n'a pas de Z ni d'offset, ajouter un espace pour forcer le parsing local
-  const s = /Z|[+-]\d{2}:\d{2}$/.test(iso) ? iso : iso.replace('T', ' ');
-  return new Date(s).toLocaleString();
+  // fait chier: the api sends started_at in UTC (+00:00) and the table printed it raw, so in
+  // summer every run looked 2h too early. Date reads the offset, the getters give local time.
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 export function statusLabel(exitCode: number | null): string {

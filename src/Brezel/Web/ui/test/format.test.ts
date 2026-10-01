@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatDuration, formatDate, statusLabel } from '../src/format.ts';
 
+process.env.TZ = 'Europe/Berlin';
+
 describe('formatDuration', () => {
   it('formats seconds', () => assert.equal(formatDuration(5000), '5s'));
   it('formats sub-minute', () => assert.equal(formatDuration(45000), '45s'));
@@ -11,19 +13,12 @@ describe('formatDuration', () => {
 });
 
 describe('formatDate', () => {
-  it('passes through iso with Z offset', () => {
-    const r = formatDate('2026-08-01T14:00:00Z');
-    assert.ok(typeof r === 'string' && r.length > 0);
-  });
-  it('handles iso with tz offset', () => {
-    const r = formatDate('2026-08-01T14:00:00+02:00');
-    assert.ok(typeof r === 'string' && r.length > 0);
-  });
-  it('does not misparse naive iso as UTC', () => {
-    // the returned string should not be empty; exact value depends on locale
-    const r = formatDate('2026-08-01T14:00:00');
-    assert.ok(typeof r === 'string' && r.length > 0);
-  });
+  it('shows UTC in local time', () =>
+    assert.equal(formatDate('2026-08-01T14:00:00.0143067+00:00'), '2026-08-01 16:00'));
+  it('winter time', () =>
+    assert.equal(formatDate('2026-12-01T23:30:00Z'), '2026-12-02 00:30'));
+  it('no offset is already local', () =>
+    assert.equal(formatDate('2026-08-01T14:00:00'), '2026-08-01 14:00'));
 });
 
 describe('statusLabel', () => {

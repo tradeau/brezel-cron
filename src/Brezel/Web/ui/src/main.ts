@@ -1,6 +1,5 @@
-// bonne fete nationale
 import { fetchJobs, fetchRuns, fetchLogTail, triggerJob } from './api';
-import { formatDuration, statusLabel } from './format';
+import { formatDate, formatDuration, statusLabel } from './format';
 
 function statusClass(exitCode: number | null): string {
   if (exitCode === null) return '';
@@ -36,7 +35,7 @@ async function renderJobs(): Promise<void> {
     tr.innerHTML = `
       <td><a href="#" data-job="${j.name}">${j.name}</a></td>
       <td><code>${j.schedule}</code></td>
-      <td>${j.next_run}</td>
+      <td>${formatDate(j.next_run)}</td>
       <td class="${cls}">${statusLabel(j.last_exit_code)}</td>
       <td>${durText(j.last_duration_ms)}</td>
       <td><button class="run-now" data-job="${j.name}">run now</button></td>
@@ -80,7 +79,7 @@ async function renderRuns(): Promise<void> {
     const cls = r.exit_code === 0 ? 'ok' : 'err';
     tr.innerHTML = `
       <td>${r.name}</td>
-      <td>${r.started_at}</td>
+      <td>${formatDate(r.started_at)}</td>
       <td>${durText(r.duration_ms)}</td>
       <td class="${cls}">${r.exit_code}</td>
     `;
