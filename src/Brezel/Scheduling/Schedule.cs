@@ -1,9 +1,18 @@
 namespace Brezel.Scheduling;
 
+/// <summary>
+/// When a job runs. Created from the <c>schedule</c> string of a job with <see cref="Parse"/>.
+/// </summary>
 public abstract class Schedule
 {
+    /// <summary>Returns the next run strictly after <paramref name="from"/>, in the same local time.</summary>
     public abstract DateTime GetNext(DateTime from);
 
+    /// <summary>
+    /// Parses a cron expression or one of the shortcuts: <c>@every 15m</c>, <c>@daily 03:30</c>,
+    /// <c>@hourly</c>, <c>@daily</c>, <c>@weekly</c>, <c>@monthly</c>, <c>@reboot</c>.
+    /// </summary>
+    /// <exception cref="FormatException">The string is not a valid schedule.</exception>
     public static Schedule Parse(string expr)
     {
         expr = expr.Trim();
@@ -31,12 +40,13 @@ public abstract class Schedule
     }
 }
 
+/// <summary>A schedule backed by a <see cref="CronExpression"/>.</summary>
 public sealed class CronSchedule(CronExpression cron) : Schedule
 {
     public override DateTime GetNext(DateTime from) => cron.GetNext(from);
 }
 
-// runs once at startup, never again
+/// <summary>Runs once when the daemon starts (<c>@reboot</c>), never again.</summary>
 public sealed class RebootSchedule : Schedule
 {
     private bool _fired;
@@ -48,9 +58,15 @@ public sealed class RebootSchedule : Schedule
         return from;
     }
 
+    /// <summary>True once <see cref="GetNext"/> has returned the startup run.</summary>
     public bool HasFired => _fired;
 }
 
+/// <summary>Runs at a fixed interval (<c>@every 15m</c>).</summary>
+/// <remarks>
+/// Aligned on the unix epoch and not on the start of the daemon, so a restart doesn't shift the runs.
+/// The run loop works per minute: an interval under <c>1m</c> doesn't run more often.
+/// </remarks>
 public sealed class EverySchedule(TimeSpan interval) : Schedule
 {
     public override DateTime GetNext(DateTime from)
