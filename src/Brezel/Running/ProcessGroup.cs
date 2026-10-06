@@ -2,12 +2,10 @@ using System.Diagnostics;
 
 namespace Brezel.Running;
 
+/// <summary>Helpers to kill a job with all its children, and not only the shell.</summary>
 public static class ProcessGroup
 {
-    // On Unix: start the process in its own session (setsid) so we can kill
-    // the entire group including grandchildren spawned by sh -c.
-    // On Windows: CREATE_NEW_PROCESS_GROUP achieves the same via Job Objects
-    // when Kill(entireProcessTree: true) is called.
+    /// <summary>On Unix, starts the command in its own session with <c>setsid</c>. No change on Windows.</summary>
     public static ProcessStartInfo Wrap(ProcessStartInfo psi)
     {
         if (!OperatingSystem.IsWindows())
@@ -26,6 +24,7 @@ public static class ProcessGroup
         return psi;
     }
 
+    /// <summary>Kills the process and all its children. Does nothing if it is already gone.</summary>
     public static void KillGroup(Process proc)
     {
         try { proc.Kill(entireProcessTree: true); }

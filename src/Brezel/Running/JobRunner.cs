@@ -6,8 +6,16 @@ using Brezel.Notify;
 
 namespace Brezel.Running;
 
+/// <summary>Starts the command of a job and waits for it, with timeout and retries.</summary>
 public class JobRunner
 {
+    /// <summary>Runs a job until it succeeds or there are no retries left.</summary>
+    /// <param name="job">The job to run.</param>
+    /// <param name="ct">Kills the running process and stops the retries.</param>
+    /// <param name="logDir">Folder for the logs. Null writes no log file.</param>
+    /// <param name="history">Gets one record per attempt.</param>
+    /// <param name="notifier">Called once when the last attempt failed. Its errors are only printed.</param>
+    /// <returns>Result of the last attempt. The exit code is -1 after a timeout.</returns>
     public static async Task<RunResult> RunJobAsync(JobDefinition job, CancellationToken ct = default,
         string? logDir = null, JobHistory? history = null, INotifier? notifier = null)
     {
