@@ -2,10 +2,14 @@ using Brezel.Config;
 
 namespace Brezel.Notify;
 
+/// <summary>Creates the notifier for the <c>[notify]</c> section.</summary>
 public static class Notifiers
 {
+    /// <summary>Server used when there is no <c>ntfy_url</c>.</summary>
     public const string DefaultNtfyUrl = "https://ntfy.sh";
 
+    /// <summary>Returns the configured notifier, or null if there is nothing to notify.</summary>
+    /// <exception cref="FormatException">Unknown kind, or a key is missing for it.</exception>
     public static INotifier? Create(NotifyConfig? cfg, HttpClient http)
     {
         if (cfg == null) return null;
