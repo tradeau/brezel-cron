@@ -43,6 +43,7 @@ public abstract class Schedule
 /// <summary>A schedule backed by a <see cref="CronExpression"/>.</summary>
 public sealed class CronSchedule(CronExpression cron) : Schedule
 {
+    /// <inheritdoc/>
     public override DateTime GetNext(DateTime from) => cron.GetNext(from);
 }
 
@@ -51,6 +52,7 @@ public sealed class RebootSchedule : Schedule
 {
     private bool _fired;
 
+    /// <inheritdoc/>
     public override DateTime GetNext(DateTime from)
     {
         if (_fired) return DateTime.MaxValue;
@@ -69,6 +71,7 @@ public sealed class RebootSchedule : Schedule
 /// </remarks>
 public sealed class EverySchedule(TimeSpan interval) : Schedule
 {
+    /// <inheritdoc/>
     public override DateTime GetNext(DateTime from)
     {
         // align to interval boundaries from epoch
