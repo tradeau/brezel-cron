@@ -1,5 +1,13 @@
 namespace Brezel.Scheduling;
 
+/// <summary>
+/// A classic 5 field cron expression: minute, hour, day of month, month, day of week.
+/// </summary>
+/// <remarks>
+/// Supports <c>*</c>, lists, ranges, steps and english names (<c>jan</c>, <c>mon</c>). Sunday is 0 or 7.
+/// When day of month and day of week are both restricted, a day matches if one of them matches,
+/// like in vixie cron. <c>L</c>, <c>W</c> and <c>?</c> are not supported.
+/// </remarks>
 public class CronExpression
 {
     private readonly CronField[] _fields; // min, hour, dom, month, dow
@@ -13,6 +21,8 @@ public class CronExpression
         _dowRestricted = dowRestricted;
     }
 
+    /// <summary>Parses a 5 field expression, for example <c>*/15 8-18 * * mon-fri</c>.</summary>
+    /// <exception cref="FormatException">Wrong number of fields, or a value out of range.</exception>
     public static CronExpression Parse(string expr)
     {
         var parts = expr.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -49,6 +59,7 @@ public class CronExpression
         return _fields[4].Contains(dow) || (dow == 0 && _fields[4].Contains(7));
     }
 
+    /// <summary>Returns true if the expression matches this minute. Seconds are ignored.</summary>
     public bool IsMatch(DateTime dt) =>
         _fields[0].Contains(dt.Minute)
         && _fields[1].Contains(dt.Hour)
@@ -63,6 +74,13 @@ public class CronExpression
         return domOk && dowOk;
     }
 
+    /// <summary>Returns the first matching minute strictly after <paramref name="from"/>.</summary>
+    /// <remarks>
+    /// Jumps over months, days and hours that can't match instead of testing every minute.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// Nothing matches in the next 4 years, for example <c>0 0 31 2 *</c>.
+    /// </exception>
     public DateTime GetNext(DateTime from)
     {
         var t = from.AddSeconds(-from.Second).AddMilliseconds(-from.Millisecond).AddMinutes(1);

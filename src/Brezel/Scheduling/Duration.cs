@@ -1,8 +1,10 @@
 namespace Brezel.Scheduling;
 
+/// <summary>Short durations as used in the config file: <c>30s</c>, <c>15m</c>, <c>2h</c>, <c>1h30m</c>.</summary>
 public static class Duration
 {
-    // parse "30s", "15m", "2h", "1h30m", "90s"
+    /// <summary>Parses one or more number + unit pairs. Units are <c>s</c>, <c>m</c> and <c>h</c>.</summary>
+    /// <exception cref="FormatException">Empty string, missing unit or unknown unit.</exception>
     public static TimeSpan Parse(string s)
     {
         s = s.Trim();

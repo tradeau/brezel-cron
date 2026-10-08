@@ -4,12 +4,20 @@ using Tomlyn.Model;
 
 namespace Brezel.Config;
 
+/// <summary>Reads <c>brezel.toml</c>.</summary>
+/// <remarks>
+/// Maps the untyped Tomlyn model by hand. The typed API needs reflection and does not work with AOT.
+/// </remarks>
 public static class ConfigLoader
 {
+    /// <summary><c>~/.config/brezel/brezel.toml</c>, used when there is no <c>--config</c>.</summary>
     public static readonly string DefaultPath =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ".config", "brezel", "brezel.toml");
 
+    /// <summary>Loads and maps a config file. Schedules are not parsed here.</summary>
+    /// <exception cref="FormatException">A needed key is missing or a duration is invalid.</exception>
+    /// <exception cref="Tomlyn.TomlException">The file is not valid TOML.</exception>
     public static BrezelConfig Load(string path)
     {
         var toml = File.ReadAllText(path);

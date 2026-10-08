@@ -8,6 +8,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Brezel.Web;
 
+/// <summary>Web UI and JSON API on <c>127.0.0.1:7788</c>.</summary>
+/// <remarks>There is no authentication, so it only listens on localhost.</remarks>
 public sealed class ApiServer
 {
     private const string BaseUrl = "http://127.0.0.1:7788";
@@ -16,14 +18,17 @@ public sealed class ApiServer
     private readonly JobHistory _history;
     private WebApplication? _app;
 
+    /// <summary>Creates the server, <see cref="StartAsync"/> starts it.</summary>
     public ApiServer(BrezelConfig cfg, JobHistory history)
     {
         _cfg     = cfg;
         _history = history;
     }
 
+    /// <summary>Replaces the config after a reload.</summary>
     public void UpdateConfig(BrezelConfig cfg) => _cfg = cfg;
 
+    /// <summary>Maps the routes and starts to listen.</summary>
     public Task StartAsync(CancellationToken ct)
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -84,6 +89,7 @@ public sealed class ApiServer
         return _app.StartAsync(ct);
     }
 
+    /// <summary>Stops the server. Does nothing if it was never started.</summary>
     public Task StopAsync(CancellationToken ct) => _app?.StopAsync(ct) ?? Task.CompletedTask;
 
     private static IResult Embedded(string name, string contentType)

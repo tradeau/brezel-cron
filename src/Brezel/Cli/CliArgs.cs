@@ -1,13 +1,16 @@
 namespace Brezel.Cli;
 
+/// <summary>Minimal command line parsing: first argument is the command, the rest belongs to it.</summary>
 public static class CliArgs
 {
+    /// <summary>Splits the arguments. No argument at all means <c>run</c>.</summary>
     public static (string Command, string[] Remaining) Parse(string[] args)
     {
         if (args.Length == 0) return ("run", Array.Empty<string>());
         return (args[0], args[1..]);
     }
 
+    /// <summary>Prints the help to stderr.</summary>
     public static void PrintUsage()
     {
         Console.Error.WriteLine("usage: brezel <command> [--config path] [options]");
