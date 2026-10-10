@@ -10,16 +10,17 @@ public static class ProcessGroup
     {
         if (!OperatingSystem.IsWindows())
         {
-            var orig = psi.FileName;
-            var origArgs = psi.Arguments;
+            var orig = psi;
             psi = new ProcessStartInfo
             {
                 FileName               = "/usr/bin/setsid",
-                Arguments              = $"{orig} {origArgs}",
-                RedirectStandardOutput = psi.RedirectStandardOutput,
-                RedirectStandardError  = psi.RedirectStandardError,
-                UseShellExecute        = psi.UseShellExecute,
+                RedirectStandardOutput = orig.RedirectStandardOutput,
+                RedirectStandardError  = orig.RedirectStandardError,
+                UseShellExecute        = orig.UseShellExecute,
             };
+            psi.ArgumentList.Add(orig.FileName);
+            foreach (var arg in orig.ArgumentList)
+                psi.ArgumentList.Add(arg);
         }
         return psi;
     }

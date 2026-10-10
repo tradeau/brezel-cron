@@ -69,11 +69,20 @@ public class JobRunner
         var psi = new ProcessStartInfo
         {
             FileName               = OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh",
-            Arguments              = OperatingSystem.IsWindows() ? $"/c {job.Command}" : $"-c {job.Command}",
             RedirectStandardOutput = true,
             RedirectStandardError  = true,
             UseShellExecute        = false,
         };
+        if (OperatingSystem.IsWindows())
+        {
+            psi.Arguments = $"/c {job.Command}";
+        }
+        else
+        {
+            // sh -c takes the whole command as ONE argument, the rest becomes $0, $1 ...
+            psi.ArgumentList.Add("-c");
+            psi.ArgumentList.Add(job.Command);
+        }
 
         using var proc = Process.Start(ProcessGroup.Wrap(psi))!;
         proc.OutputDataReceived += (_, e) =>
