@@ -250,6 +250,14 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
         // Feierabend
         Console.WriteLine("stopping...");
     };
+    // systemctl stop sends SIGTERM and not ctrl+c. without this the jobs stay as orphans, and with
+    // web_ui the asp.net host catches the signal and the process never exits
+    using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx =>
+    {
+        ctx.Cancel = true;
+        cts.Cancel();
+        Console.WriteLine("stopping...");
+    });
 
     // SIGHUP = reload the config. only jobs and [notify], timezone / log_dir / web_ui need a restart.
     var reload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
