@@ -1,0 +1,23 @@
+# brezel-cron as a system service
+#
+#   sudo cp contrib/brezel.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now brezel
+#
+# change User=, brezel reads ~/.config/brezel/brezel.toml of this user.
+
+[Unit]
+Description=brezel-cron scheduler
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=thomas
+ExecStart=/usr/local/bin/brezel run
+# systemctl reload brezel
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
