@@ -49,6 +49,14 @@ public class JobRunnerTests
     }
 
     [Fact]
+    public async Task RunJob_KeepsArguments()
+    {
+        var result = await JobRunner.RunJobAsync(MakeJob("args", "echo one two&& exit 5"));
+        Assert.Equal("one two", result.Output.Trim());
+        Assert.Equal(5, result.ExitCode);
+    }
+
+    [Fact]
     public async Task RunJob_Timeout_KillsJob()
     {
         // sleep long enough to get killed

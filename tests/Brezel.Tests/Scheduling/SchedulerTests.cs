@@ -13,10 +13,9 @@ public class SchedulerTests
     [Fact]
     public void LocalNow_ReturnsConvertedTime()
     {
-        // 2026-03-25 12:00 UTC = 13:00 CET (UTC+1)
+        // 12:00 UTC = 13:00 in UTC+1
         var clock = new FixedClock(new DateTimeOffset(2026, 3, 25, 12, 0, 0, TimeSpan.Zero));
-        var tz = TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time")
-            ?? TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        var tz = TimeZoneInfo.CreateCustomTimeZone("test", TimeSpan.FromHours(1), "test", "test");
         var scheduler = new Scheduler(clock, tz);
         var local = scheduler.LocalNow();
         Assert.Equal(13, local.Hour);
