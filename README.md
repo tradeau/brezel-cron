@@ -74,6 +74,20 @@ Reloads the jobs and `[notify]`. Running jobs continue with their old definition
 file is broken, brezel says it in the output and keeps the old config. `timezone`, `log_dir` and
 `web_ui` need a restart.
 
+## Running as a service
+
+There is a unit in [contrib/brezel.service](contrib/brezel.service). Change `User=`, then:
+
+```sh
+sudo cp contrib/brezel.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now brezel
+```
+
+`systemctl reload brezel` reloads the config, `systemctl stop brezel` also stops the running jobs.
+
+Yes, I see the irony of using systemd to run the thing that replaces systemd timers.
+
 ## Usage
 
 ```
@@ -129,7 +143,6 @@ dotnet publish src/Brezel/ -c Release -r linux-x64
 
 ## Notes
 
-- No systemd integration yet (use a service unit to run `brezel run`).
 - SIGHUP reload is Linux only. On Windows it's ignored.
 - AOT-compiled binary via `dotnet publish` with `PublishAot=true`.
 - Cross-compiling arm64 from x86 Linux requires the target toolchain; easier to build on the target.
