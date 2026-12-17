@@ -50,4 +50,14 @@ public class SchedulerTests
         var validTime = new DateTime(2026, 3, 29, 1, 30, 0);
         Assert.False(scheduler.IsInvalidTime(validTime));
     }
+
+    [Fact(Skip = "TODO: clocks going back in october, see the run loop in Program.cs")]
+    public void LocalNow_RepeatedHour_IsNotTheSameTime()
+    {
+        // 2026-10-25 in Berlin: 00:30 UTC is 02:30 CEST, 01:30 UTC is 02:30 CET
+        var tz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        var first  = new Scheduler(new FixedClock(new DateTimeOffset(2026, 10, 25, 0, 30, 0, TimeSpan.Zero)), tz);
+        var second = new Scheduler(new FixedClock(new DateTimeOffset(2026, 10, 25, 1, 30, 0, TimeSpan.Zero)), tz);
+        Assert.NotEqual(first.LocalNow(), second.LocalNow());
+    }
 }
