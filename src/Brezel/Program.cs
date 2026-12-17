@@ -327,6 +327,11 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
         var now = scheduler.LocalNow();
         var nowTrunc = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
 
+        // TODO: when the clocks go back, 02:00-02:59 comes two times. the second time is not > lastTick,
+        // so nothing starts for one hour. good for "@daily 02:30", bad for "@every 15m": on 2026-10-25
+        // check-disk made a pause. needs the UTC offset here and not only the local time.
+        // skipped test: SchedulerTests.LocalNow_RepeatedHour_IsNotTheSameTime
+
         // lastTick: a reload (or an early wake up) in the same minute must not start the jobs again
         if (nowTrunc > lastTick && !scheduler.IsInvalidTime(nowTrunc))
         {
