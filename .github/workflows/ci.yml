@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Brezel/Web/ui/package-lock.json
+
+      - name: ui packages
+        run: npm ci
+        working-directory: src/Brezel/Web/ui
+
+      - name: ui tests
+        run: npm test
+        working-directory: src/Brezel/Web/ui
+
+      - name: build
+        run: dotnet build -c Release
+
+      - name: test
+        run: dotnet test --no-build -c Release

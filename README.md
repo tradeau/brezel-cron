@@ -1,148 +1,131 @@
 ```
-  ___              _
- | _ ) _ _ ___ ___| |
- | _ \| '_/ -_)_ /| |
- |___/|_| \___/__|___|
-
- brezel-cron
+     ___       ___
+   /     \   /     \
+  |   (   \_/   )   |
+   \   \       /   /
+    \   \_____/   /
+     \___/   \___/
+      brezel-cron
 ```
 
-A small cron daemon written in C#/.NET. Runs jobs on a schedule, logs output, handles overlapping runs and timeouts.
+# brezel-cron
+
+**A tiny job scheduler for self-hosted boxes. One binary, one config file, no drama.**
+
+I have written this because I was fighting with systemd timers on my Raspberry Pi since two years. I wanted cron, but with logs that I can actualy read, retries, and a way to see what has run this night without `grep`-ing through `journalctl`.
+
+It's called *brezel* because the jobs loop back on themselves, like a pretzel. Also because I live in Germany now and it's the law.
+
+---
 
 ## Features
 
-- **TOML config** - jobs and settings in one file
-- **Full cron syntax** - `* * * * *`, ranges, steps, lists, day names
-- **Shortcuts** - `@daily HH:MM`, `@hourly`, `@weekly`, `@monthly`, `@every Xm`
-- **Timezone** - per-daemon timezone via `settings.timezone`
-- **Overlap guard** - skips a job that is still running from the previous tick
-- **Timeout** - kills the process group on timeout (setsid on Linux)
-- **Retries** - exponential backoff with a bit of jitter
-- **Logs** - per-job per-run log files, rotation (keep last 5)
-- **Notifications** - ntfy, Gotify or a plain webhook when a job fails
-- **Reload** - `kill -HUP` reloads the jobs without stopping the running ones
+- ⏱️ Standard cron syntax, plus friendly shortcuts (`@every 15m`, `@daily 03:30`)
+- 🔁 Retries with backoff
+- 🔒 No overlapping runs (a job won't start if its previous run is still going)
+- 📜 Per-job log files with rotation
+- 🌐 Optional tiny web UI on `localhost:7788` to see the last runs
+- 🔔 Notifications on failure (ntfy, Gotify, plain webhook)
+- 🪶 Single native binary (.NET Native AOT), ~12 MB, no runtime to install. Runs fine on my Pi 5
 
-## Config
+## Install
+
+Build it yourself (needs the .NET 10 SDK, clang and zlib for the native binary, and node for the UI) :
+
+```bash
+git clone https://github.com/tradeau/brezel-cron.git
+cd brezel-cron
+make release
+sudo install dist/brezel-linux-* /usr/local/bin/brezel
+```
+
+## Configuration
+
+Create `~/.config/brezel/brezel.toml` :
 
 ```toml
 [settings]
-timezone = "Europe/Paris"
-log_dir  = "/var/log/brezel"
+log_dir   = "~/.local/share/brezel/logs"
+timezone  = "Europe/Berlin"
+web_ui    = true
 
 [notify]
 on_failure = "ntfy"
-ntfy_topic = "my-homelab"
+ntfy_topic = "thomas-homelab"
 
-[[jobs]]
-name     = "backup"
-schedule = "@daily 03:00"
-command  = "restic backup /home"
-timeout  = "30m"
-retries  = 2
+[[job]]
+name     = "backup-photos"
+schedule = "@daily 03:30"
+command  = "restic backup ~/Photos"
+retries  = 3
+timeout  = "2h"
 
-[[jobs]]
-name     = "cleanup"
-schedule = "0 4 * * 1"
-command  = "/opt/scripts/cleanup.sh"
+[[job]]
+name     = "check-disk"
+schedule = "@every 30m"
+command  = "/home/thomas/scripts/check-disk.sh"
+
+[[job]]
+name     = "renew-certs"
+schedule = "0 4 * * 1"    # the monday at 4h
+command  = "certbot renew --quiet"
 ```
 
-## Notifications
-
-When a job fails (after the last retry), brezel sends one message. Pick one in `[notify]`:
-
-| on_failure | keys |
-|---|---|
-| `ntfy` | `ntfy_topic`, `ntfy_url` (default `https://ntfy.sh`) |
-| `gotify` | `gotify_url`, `gotify_token` |
-| `webhook` | `webhook_url` |
-
-The webhook gets a POST with a JSON like this:
-
-```json
-{"job":"backup","status":"exit 3","exit_code":3,"host":"kringel","at":"2026-09-19T03:00:41+02:00","output_tail":"..."}
-```
-
-Manual runs (`brezel trigger`, the run now button) don't notify, you see the result anyway.
-
-## Reload
-
-```sh
-kill -HUP $(pidof brezel)
-```
-
-Reloads the jobs and `[notify]`. Running jobs continue with their old definition. If the new
-file is broken, brezel says it in the output and keeps the old config. `timezone`, `log_dir` and
-`web_ui` need a restart.
-
-## Running as a service
-
-There is a unit in [contrib/brezel.service](contrib/brezel.service). Change `User=`, then:
-
-```sh
-sudo cp contrib/brezel.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now brezel
-```
-
-`systemctl reload brezel` reloads the config, `systemctl stop brezel` also stops the running jobs.
-
-Yes, I see the irony of using systemd to run the thing that replaces systemd timers.
+Don't hesitate to open an issue if you have a problem with the configuration.
 
 ## Usage
 
-```
-brezel [--config FILE] <command>
-
-Commands:
-  run      start the scheduler (default config: brezel.toml)
-  list     list jobs and next run time
-  check    validate config file
-  logs     show job run logs
-  trigger  trigger a job (via daemon or inline)
-  version  show version
+```bash
+brezel run              # start the scheduler (foreground)
+brezel list             # list jobs and next run times
+brezel trigger <name>   # run a job now
+brezel logs <name>      # tail the latest log for a job
+brezel check            # validate the config
 ```
 
-```sh
-brezel run
-brezel list
-brezel check --config /etc/brezel/brezel.toml
-brezel logs backup
-brezel logs backup -f
-brezel trigger backup
-```
-
-## Local API
-
-Enable with `web_ui = true` in `[settings]`. Binds to `127.0.0.1:7788`.
+Example:
 
 ```
-GET  /api/jobs              list jobs with last status
-GET  /api/runs?n=50         last N run records
-POST /api/jobs/{name}/trigger  trigger a job immediately
+$ brezel list
+NAME            SCHEDULE        NEXT RUN              LAST STATUS
+backup-photos   @daily 03:30    2026-10-17 03:30 CEST  ✅ ok (41m12s)
+check-disk      @every 30m      2026-10-16 22:30 CEST  ✅ ok (0.2s)
+renew-certs     0 4 * * 1       2026-10-19 04:00 CEST  ⚠️ retried 1x, ok
 ```
 
-`brezel trigger <name>` calls the API if a daemon is listening, otherwise runs the job inline.
+## Running as a service
 
-## Build
+```ini
+# /etc/systemd/system/brezel.service
+[Unit]
+Description=brezel-cron scheduler
+After=network-online.target
 
-Requires .NET 10 SDK.
+[Service]
+User=thomas
+ExecStart=/usr/local/bin/brezel run
+Restart=on-failure
 
-```sh
-make build      # build release binary
-make test       # run tests
-make release    # AOT publish for current platform
+[Install]
+WantedBy=multi-user.target
 ```
 
-Or manually:
+Yes, I see the irony of using systemd to run the thing that replaces systemd timers.
 
-```sh
-dotnet build
-dotnet test tests/Brezel.Tests/
-dotnet publish src/Brezel/ -c Release -r linux-x64
+## Non-goals
+
+- Distributed scheduling. Use something like Nomad or Temporal if you need that.
+- A big web dashboard. The UI is meant to be small and stay small.
+- Windows service mode. It's .NET so it compiles on Windows and `brezel run` works, but I don't test it. Voilà.
+
+## Building
+
+```bash
+make build          # current platform
+make release        # linux-x64, linux-arm64 (Native AOT, build on the target arch)
+make test           # dotnet test + the few UI tests
 ```
 
-## Notes
+## License
 
-- SIGHUP reload is Linux only. On Windows it's ignored.
-- AOT-compiled binary via `dotnet publish` with `PublishAot=true`.
-- Cross-compiling arm64 from x86 Linux requires the target toolchain; easier to build on the target.
+Apache-2.0 © Thomas Radeau

@@ -5,7 +5,7 @@
   "scripts": {
     "build": "esbuild src/main.ts --bundle --outfile=../wwwroot/app.js --minify && cp index.html ../wwwroot/index.html",
     "watch": "esbuild src/main.ts --bundle --outfile=../wwwroot/app.js --watch",
-    "test": "node --test test/**/*.test.ts --experimental-transform-types"
+    "test": "node --test \"test/**/*.test.ts\""
   },
   "devDependencies": {
     "esbuild": "0.24.2",
