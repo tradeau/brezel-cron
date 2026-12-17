@@ -5,11 +5,13 @@ namespace Brezel.Running;
 /// <param name="StartedAt">Start time in UTC.</param>
 /// <param name="DurationMs">Duration in milliseconds.</param>
 /// <param name="ExitCode">Exit code of the command, -1 after a timeout.</param>
+/// <param name="Attempt">1 for the first try, 2 for the first retry. Lines before 0.7 don't have it.</param>
 public record RunRecord(
     string Name,
     DateTimeOffset StartedAt,
     long DurationMs,
-    int ExitCode
+    int ExitCode,
+    int Attempt = 1
 )
 {
     /// <summary>True if the exit code is 0.</summary>

@@ -36,7 +36,7 @@ public class JobRunner
             if (history != null)
             {
                 var elapsed = DateTimeOffset.UtcNow - started;
-                history.Append(new RunRecord(job.Name, started, (long)elapsed.TotalMilliseconds, last.ExitCode));
+                history.Append(new RunRecord(job.Name, started, (long)elapsed.TotalMilliseconds, last.ExitCode, attempt));
             }
             if (last.Success || ct.IsCancellationRequested)
                 break;

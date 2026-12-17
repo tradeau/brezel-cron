@@ -204,16 +204,19 @@ static Task ListJobs(string configPath)
     var tz = Scheduler.ResolveTimeZone(cfg.Settings.Timezone);
     var now = new Scheduler(tz: tz).LocalNow();
     var history = new JobHistory(JobHistory.DefaultStateDir());
-    Console.WriteLine($"{"NAME",-20} {"SCHEDULE",-20} {"NEXT RUN",-17} {"LAST",-10} DUR");
-    Console.WriteLine(new string('-', 76));
+    var nameWidth  = Math.Max(15, cfg.Jobs.Select(j => j.Name.Length).DefaultIfEmpty().Max());
+    var schedWidth = Math.Max(15, cfg.Jobs.Select(j => j.Schedule.Length).DefaultIfEmpty().Max());
+    Console.WriteLine($"{"NAME".PadRight(nameWidth)} {"SCHEDULE".PadRight(schedWidth)} {"NEXT RUN",-22} LAST STATUS");
     foreach (var job in cfg.Jobs)
     {
         var sched = Schedule.Parse(job.Schedule);
-        var next  = sched.GetNext(now);
-        var last  = history.ReadLast(job.Name);
-        var status = last == null ? "-" : (last.Success ? "ok" : $"exit {last.ExitCode}");
-        var dur    = last == null ? "-" : TimeSpan.FromMilliseconds(last.DurationMs).ToString(@"m\:ss");
-        Console.WriteLine($"{job.Name,-20} {job.Schedule,-20} {next:yyyy-MM-dd HH:mm}  {status,-10} {dur}");
+        string when = "-"; // @reboot has no next time
+        if (sched is not RebootSchedule)
+        {
+            var next = sched.GetNext(now);
+            when = $"{next:yyyy-MM-dd HH:mm} {ListFormat.Zone(tz, next)}";
+        }
+        Console.WriteLine($"{job.Name.PadRight(nameWidth)} {job.Schedule.PadRight(schedWidth)} {when,-22} {ListFormat.Status(history.ReadLast(job.Name))}");
     }
     return Task.CompletedTask;
 }
