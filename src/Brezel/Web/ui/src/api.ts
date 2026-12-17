@@ -39,7 +39,10 @@ export async function fetchLogTail(name: string, n = 100): Promise<LogTail> {
   return r.json() as Promise<LogTail>;
 }
 
-export async function triggerJob(name: string): Promise<void> {
+// false = the previous run is still going
+export async function triggerJob(name: string): Promise<boolean> {
   const r = await fetch(`/api/jobs/${encodeURIComponent(name)}/trigger`, { method: 'POST' });
+  if (r.status === 409) return false;
   if (!r.ok) throw new Error(`trigger ${name}: ${r.status}`);
+  return true;
 }

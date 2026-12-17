@@ -16,13 +16,18 @@ public sealed class ApiServer
 
     private volatile BrezelConfig _cfg;
     private readonly JobHistory _history;
+    private readonly Func<JobDefinition, bool> _startJob;
     private WebApplication? _app;
 
     /// <summary>Creates the server, <see cref="StartAsync"/> starts it.</summary>
-    public ApiServer(BrezelConfig cfg, JobHistory history)
+    /// <param name="cfg">The config to show.</param>
+    /// <param name="history">Source of the last runs.</param>
+    /// <param name="startJob">Starts a job in the background. Returns false if it is still running.</param>
+    public ApiServer(BrezelConfig cfg, JobHistory history, Func<JobDefinition, bool> startJob)
     {
-        _cfg     = cfg;
-        _history = history;
+        _cfg      = cfg;
+        _history  = history;
+        _startJob = startJob;
     }
 
     /// <summary>Replaces the config after a reload.</summary>
@@ -60,12 +65,11 @@ public sealed class ApiServer
             return Results.Json(all, BrezelJsonContext.Default.RunRecordArray);
         });
 
-        _app.MapPost("/api/jobs/{name}/trigger", async (string name, CancellationToken ct) =>
+        _app.MapPost("/api/jobs/{name}/trigger", (string name) =>
         {
             var job = _cfg.Jobs.FirstOrDefault(j => j.Name == name);
             if (job == null) return NotFound($"job '{name}' not found");
-            _ = JobRunner.RunJobAsync(job, ct, null, _history);
-            return Results.Accepted();
+            return _startJob(job) ? Results.Accepted() : Error($"'{name}' is still running", 409);
         });
 
         _app.MapGet("/api/logs/{name}/tail", (string name, int? n) =>
@@ -102,6 +106,8 @@ public sealed class ApiServer
     }
 
     // anonymous types don't serialize in the AOT build, everything goes through BrezelJsonContext
-    private static IResult NotFound(string error) =>
-        Results.Json(new ApiError(error), BrezelJsonContext.Default.ApiError, statusCode: 404);
+    private static IResult Error(string error, int status) =>
+        Results.Json(new ApiError(error), BrezelJsonContext.Default.ApiError, statusCode: status);
+
+    private static IResult NotFound(string error) => Error(error, 404);
 }

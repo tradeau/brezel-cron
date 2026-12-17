@@ -86,6 +86,11 @@ static async Task TriggerJob(string configPath, string? jobName)
             Console.WriteLine($"triggered '{jobName}' via daemon");
             return;
         }
+        if (resp.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            Console.Error.WriteLine($"'{jobName}' is still running");
+            Environment.Exit(1);
+        }
     }
     catch
     {
@@ -236,16 +241,33 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
     if (live.Notifier != null)
         Console.WriteLine($"notify on failure: {cfg.Notify!.OnFailure}");
 
+    using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
+    var running = new List<Task>();
+
+    // the only place that starts a job, for the loop, @reboot and the api. false = still running
+    bool StartJob(JobDefinition job, bool manual)
+    {
+        if (!guard.TryEnter(job.Name)) return false;
+        // no notify for manual runs, you see the result anyway
+        var task = JobRunner.RunJobAsync(job, cts.Token, logDir, history, manual ? null : live.Notifier)
+            .ContinueWith(_ => guard.Exit(job.Name));
+        lock (running)
+        {
+            running.RemoveAll(t => t.IsCompleted);
+            running.Add(task);
+        }
+        return true;
+    }
+
     ApiServer? api = null;
     if (cfg.Settings.WebUi == true)
     {
-        api = new ApiServer(cfg, history);
+        api = new ApiServer(cfg, history, job => StartJob(job, manual: true));
         await api.StartAsync(CancellationToken.None);
         Console.WriteLine("brezel api: http://127.0.0.1:7788");
     }
 
     Console.WriteLine($"brezel - {cfg.Jobs.Length} jobs loaded from {configPath}");
-    using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
     Console.CancelKeyPress += (_, e) =>
     {
         e.Cancel = true;
@@ -272,17 +294,13 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
             reload.TrySetResult();
         });
 
-    var running = new List<Task>();
-
     // fire @reboot jobs immediately at startup
     foreach (var (job, sched) in live.Schedules)
     {
         if (sched is RebootSchedule rb)
         {
             rb.GetNext(DateTime.Now); // consume the fire token
-            if (guard.TryEnter(job.Name))
-                running.Add(JobRunner.RunJobAsync(job, cts.Token, logDir, history, live.Notifier)
-                    .ContinueWith(_ => guard.Exit(job.Name)));
+            StartJob(job, manual: false);
         }
     }
 
@@ -318,17 +336,11 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
                 if (sched is RebootSchedule) continue; // only at real startup, not on reload
                 var prev = nowTrunc.AddMinutes(-1);
                 if (sched.GetNext(prev) != nowTrunc) continue;
-                if (!guard.TryEnter(job.Name))
-                {
+                // not awaited, a 2h backup must not block the other jobs
+                if (!StartJob(job, manual: false))
                     Console.WriteLine($"[{nowTrunc:HH:mm}] skip {job.Name}: still running");
-                    continue;
-                }
-                // don't await here, a 2h backup must not block the other jobs
-                running.Add(JobRunner.RunJobAsync(job, cts.Token, logDir, history, live.Notifier)
-                    .ContinueWith(_ => guard.Exit(job.Name)));
             }
         }
-        running.RemoveAll(t => t.IsCompleted);
 
         var nextRun = live.Schedules
             .Select(s => s.Sched.GetNext(nowTrunc))
@@ -341,10 +353,13 @@ static async Task RunLoop(string configPath, CancellationToken cancelToken)
             await Task.WhenAny(Task.Delay(delay, cts.Token), reload.Task);
     }
 
-    if (running.Count > 0)
-    {
-        Console.WriteLine($"waiting for {running.Count} running job(s)...");
-        await Task.WhenAll(running);
-    }
+    // api first, so nobody can start a new job while we wait
     if (api != null) await api.StopAsync(CancellationToken.None);
+    Task[] left;
+    lock (running) left = running.Where(t => !t.IsCompleted).ToArray();
+    if (left.Length > 0)
+    {
+        Console.WriteLine($"waiting for {left.Length} running job(s)...");
+        await Task.WhenAll(left);
+    }
 }

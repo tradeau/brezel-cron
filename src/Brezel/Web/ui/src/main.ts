@@ -53,8 +53,8 @@ async function renderJobs(): Promise<void> {
       btn.disabled = true;
       btn.textContent = '...';
       try {
-        await triggerJob(btn.dataset['job']!);
-        btn.textContent = 'sent';
+        const started = await triggerJob(btn.dataset['job']!);
+        btn.textContent = started ? 'sent' : 'still running';
         setTimeout(() => { btn.textContent = 'run now'; btn.disabled = false; }, 2000);
       } catch {
         btn.textContent = 'error';
