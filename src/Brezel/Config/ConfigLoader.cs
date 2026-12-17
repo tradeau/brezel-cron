@@ -34,33 +34,17 @@ public static class ConfigLoader
             if (st.TryGetValue("web_ui", out var rawWu) && rawWu is bool wu) webUi = wu;
             settings = new Settings(
                 st.TryGetValue("timezone", out var tz) ? tz as string : null,
-                st.TryGetValue("log_dir",  out var ld) ? ld as string : null,
+                ExpandHome(Str(st, "log_dir")),
                 webUi
             );
         }
 
+        // [[job]] is the normal one, [[jobs]] was the name before 0.7
         var jobs = new List<JobDefinition>();
-        if (table.TryGetValue("jobs", out var rawJobs) && rawJobs is TomlTableArray jobArr)
+        foreach (var key in new[] { "job", "jobs" })
         {
-            foreach (var jt in jobArr)
-            {
-                string name  = jt.TryGetValue("name",     out var n) ? n as string ?? "" : "";
-                string sched = jt.TryGetValue("schedule", out var s) ? s as string ?? "" : "";
-                string cmd   = jt.TryGetValue("command",  out var c) ? c as string ?? "" : "";
-                if (string.IsNullOrEmpty(name))
-                    throw new FormatException("job entry missing 'name'");
-                if (string.IsNullOrEmpty(sched))
-                    throw new FormatException($"job '{name}': missing 'schedule'");
-                if (string.IsNullOrEmpty(cmd))
-                    throw new FormatException($"job '{name}': missing 'command'");
-                TimeSpan? timeout = null;
-                if (jt.TryGetValue("timeout", out var rawTo) && rawTo is string toStr)
-                    timeout = Duration.Parse(toStr);
-                int retries = 0;
-                if (jt.TryGetValue("retries", out var rawRet) && rawRet is long retLong)
-                    retries = (int)retLong;
-                jobs.Add(new JobDefinition(name, sched, cmd, timeout, retries));
-            }
+            if (table.TryGetValue(key, out var rawJobs) && rawJobs is TomlTableArray jobArr)
+                jobs.AddRange(jobArr.Select(MapJob));
         }
 
         NotifyConfig? notify = null;
@@ -73,6 +57,34 @@ public static class ConfigLoader
         }
 
         return new BrezelConfig(settings, jobs.ToArray(), notify);
+    }
+
+    private static JobDefinition MapJob(TomlTable jt)
+    {
+        string name  = Str(jt, "name") ?? "";
+        string sched = Str(jt, "schedule") ?? "";
+        string cmd   = Str(jt, "command") ?? "";
+        if (string.IsNullOrEmpty(name))
+            throw new FormatException("job entry missing 'name'");
+        if (string.IsNullOrEmpty(sched))
+            throw new FormatException($"job '{name}': missing 'schedule'");
+        if (string.IsNullOrEmpty(cmd))
+            throw new FormatException($"job '{name}': missing 'command'");
+        TimeSpan? timeout = null;
+        if (Str(jt, "timeout") is { } toStr)
+            timeout = Duration.Parse(toStr);
+        int retries = 0;
+        if (jt.TryGetValue("retries", out var rawRet) && rawRet is long retLong)
+            retries = (int)retLong;
+        return new JobDefinition(name, sched, cmd, timeout, retries);
+    }
+
+    // only ~ and ~/..., not ~otheruser
+    private static string? ExpandHome(string? path)
+    {
+        if (path != "~" && path?.StartsWith("~/", StringComparison.Ordinal) != true) return path;
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return path == "~" ? home : Path.Combine(home, path[2..]);
     }
 
     private static string? Str(TomlTable t, string key) =>

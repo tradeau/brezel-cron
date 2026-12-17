@@ -66,4 +66,47 @@ public class ConfigLoaderTests
         try { Assert.Throws<FormatException>(() => ConfigLoader.Load(path)); }
         finally { File.Delete(path); }
     }
+
+    [Fact]
+    public void Load_JobAndOldJobsName_BothWork()
+    {
+        var toml = """
+            [[job]]
+            name = "new"
+            schedule = "@daily 03:30"
+            command = "echo new"
+            timeout = "2h"
+            retries = 3
+
+            [[jobs]]
+            name = "old"
+            schedule = "@hourly"
+            command = "echo old"
+            """;
+        var path = WriteTemp(toml);
+        try
+        {
+            var cfg = ConfigLoader.Load(path);
+            Assert.Equal(new[] { "new", "old" }, cfg.Jobs.Select(j => j.Name));
+            Assert.Equal(TimeSpan.FromHours(2), cfg.Jobs[0].Timeout);
+            Assert.Equal(3, cfg.Jobs[0].Retries);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("~/brezel/logs", true)]
+    [InlineData("/var/log/brezel", false)]
+    [InlineData("/data/~backup", false)]
+    public void Load_LogDir_ExpandsHome(string logDir, bool inHome)
+    {
+        var path = WriteTemp($"[settings]\nlog_dir = \"{logDir}\"\n");
+        try
+        {
+            var dir = ConfigLoader.Load(path).Settings.LogDir!;
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            Assert.Equal(inHome ? Path.Combine(home, "brezel/logs") : logDir, dir);
+        }
+        finally { File.Delete(path); }
+    }
 }
